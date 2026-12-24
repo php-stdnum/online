@@ -20,6 +20,7 @@ The last column distinguishes observed replies from simulated examples and docum
 | [Brønnøysund](online-business.md#norway) | Organization number → main unit, VAT and business postal code | — Institutional units only | Observed: main unit with business address. Deleted and removed units by schema. |
 | [PRH](online-business.md#finland) | Business ID → status, VAT periods and postal codes | — Trade Register scope | Observed: Business ID status, both address roles, VAT entries. Finnish addresses carried no country. |
 | [KRS](online-business.md#poland) | KRS → extract, possible NIP on P | — Select entrepreneurs (P) or associations (S) | Observed: P and S extracts, NIP, state date and generation time |
+| [ARES](online-additional.md#czech-ares) | IČO → legal form, dates, reported DIČ and seat postal code | 500/min/user, sequential | Observed: legal form and update date. Formation, termination, DIČ and postal code by schema. |
 | [Companies House URI](online-registers.md#companies-house-uri) | Company number → recorded status | — Selected prefixes | Observed: status |
 | [CRO](online-registers.md#irish-companies-registration-office) | Company number → snapshot status | — Check current resource UUID | Observed: status. Both dates were absent. |
 | [Swiss UID](online-registers.md#swiss-uid-publicservices) | UID or VAT → assignment or active VAT | 20/min combined, DOM | Observed: a positive verdict from each operation. Negative verdicts by specification. |

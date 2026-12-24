@@ -42,6 +42,7 @@ Read `verdict` and keep `Undetermined` pending. A negative answer applies only t
 | --- | --- | --- |
 | `AnafClient::lookup()` | `Anaf\Record` | `cui`, `date`, `vat`, `cashAccounting`, `inactive`, `eInvoice`, `tradeRegister`, `reportedCaen`, `issues` |
 | `AnafClient::batch()` | `Anaf\Batch` | `date`, `items`, `partial` |
+| `AresClient::lookup()` | `Ares\Organization` | `ico`, `legalForm`, `updated`, `formed`, `ended`, `seatPostalCode`, `reportedDic`, `partial` |
 | `BrregClient::lookup()` | `Brreg\Entity` | `number`, `vatRegistered`, `vatRegisteredOn`, `deletedOn`, `businessPostalCode`, `partial` |
 | `CompaniesHouseClient::status()` | `CompaniesHouse\CompanyStatus` | `company`, `status` |
 | `CroClient::status()` | `Cro\CompanyStatus` | `company`, `resourceId`, `status`, `statusDate`, `dissolutionDate`, `issues` |
@@ -82,6 +83,7 @@ These are the destinations the clients request. Verify your transport’s proxy 
 | Brønnøysund | `data.brreg.no` | URL | yes |
 | PRH | `avoindata.prh.fi` | URL | no |
 | KRS | `api-krs.ms.gov.pl` | URL | no |
+| ARES | `ares.gov.cz` | URL | yes |
 | Companies House | `data.companieshouse.gov.uk` | URL | no |
 | CRO | `opendata.cro.ie` | URL | no |
 | Swiss UID | `www.uid-wse.admin.ch` | POST body | yes |
