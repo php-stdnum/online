@@ -16,6 +16,7 @@ The last column distinguishes observed replies from simulated examples and docum
 | --- | --- | --- | --- |
 | [VIES](vies.md) | Eligible VAT → intra-EU registration | Authorized purpose, optional cache | Offline checks against simulated replies |
 | [Recherche d’entreprises](online-business.md#france) | SIREN, SIRET → unit, headquarters, reference SIREN, VAT list, seat postal code | 7/s/IP and 30/s/ASN, organizations with public Sirene data | Observed: unit, establishment match, VAT list. INSEE date, objection to prospecting, legal category, unit dissemination (`statut_diffusion`), establishment state and dissemination (`statut_diffusion_etablissement`), reference SIREN and postal code by schema. |
+| [Brønnøysund](online-business.md#norway) | Organization number → main unit, VAT and business postal code | — Institutional units only | Observed: main unit with business address. Deleted and removed units by schema. |
 
 ### Run the examples offline
 
@@ -169,7 +170,7 @@ The library checks the integrity signals exposed by the HTTP implementation. Eac
 
 When an error body cannot be read, the generic HTTP classification still applies. Documented error bodies are inspected up to 8 KiB.
 
-Every request asks for an uncompressed reply (`Accept-Encoding: identity`). If your HTTP client decodes a compressed reply anyway, it must also remove `Content-Encoding` and correct `Content-Length`. The library does not decompress. It rewinds a seekable stream and refuses any other stream that is not at its start. It cannot notice a transfer that was cut short if your HTTP client reports a normal end and no length.
+Every request asks for an uncompressed reply (`Accept-Encoding: identity`). If your HTTP client decodes a compressed reply anyway, it must also remove `Content-Encoding` and correct `Content-Length`. The library does not decompress. It rewinds a seekable stream and refuses any other stream that is not at its start. It cannot notice a transfer that was cut short if your HTTP client reports a normal end and no length. For Brønnøysund, a 404 interrupted before the first byte can then look exactly like the documented empty 404 and yield `NotFound`. Confirm a consequential decision independently.
 
 Decoded JSON can take much more memory than the raw body. Allow space for the HTTP client’s buffers and the decoded record. The library leaves `memory_limit` unchanged.
 
@@ -187,6 +188,21 @@ Check `$result->outcome` first. `Found` carries a typed `value`, and every other
 - `ConfigurationError` points to your own setup, such as a missing PSR-17 factory.
 
 No failure says anything about the identifier itself. Offline validation has its own reasons.
+
+For example, this fragment uses `$transport` with a simulated reply from [Brønnøysund](online-business.md#norway). A partial record is still a match. Keep missing VAT data separate from an explicit negative.
+
+```php
+use Stdnum\NO\Organisasjonsnummer;
+use Stdnum\Online\Brreg\BrregClient;
+use Stdnum\Online\Outcome;
+
+$result = (new BrregClient($transport))->lookup(new Organisasjonsnummer('987654309'), institutional: true);
+$message = match ($result->outcome) {
+    Outcome::Found => $result->value?->partial ? 'Some fields are unavailable' : 'Record received',
+    Outcome::NotFound => 'No main unit found for this number',
+    default => 'No usable record',
+};
+```
 
 ### Direct checks
 

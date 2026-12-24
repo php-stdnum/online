@@ -8,6 +8,7 @@ Every lookup has an `outcome`. A direct check that ends as `Undetermined` gives 
 | --- | --- | --- |
 | `Found` | The service returned a matching record. | Read `value`. A field can still be false, null or incomplete. |
 | `NotFound` | The service reported no match for this query. | Treat it as the answer of this service only. |
+| `Removed` | The register withdrew the record. Brønnøysund only. | Delete your copy too, as the register asks. |
 | `Unknown` | The service answered without settling the question. | Keep the question open. |
 | `Ambiguous` | Several rows matched or contradicted each other. | Check the register yourself. |
 | `Malformed` | The reply broke the documented format or named another identifier. | Discard it. |
@@ -35,6 +36,7 @@ Read `verdict` and keep `Undetermined` pending. A negative answer applies only t
 
 | Method | `value` | Properties |
 | --- | --- | --- |
+| `BrregClient::lookup()` | `Brreg\Entity` | `number`, `vatRegistered`, `vatRegisteredOn`, `deletedOn`, `businessPostalCode`, `partial` |
 | `RechercheClient::entity()` | `France\LegalUnit` | `siren`, `active`, `unitUpdatedAt`, `headquarters`, `retainedSiren`, `prospectingOpposed`, `partial` |
 | `RechercheClient::establishment()` | `France\LegalUnit` | `siren`, `active`, `unitUpdatedAt`, `establishment`, `establishmentActive`, `headquartersPostalCode`, `prospectingOpposed`, `partial` |
 | `RechercheClient::vatNumbers()` | `France\LegalUnit` | `siren`, `active`, `unitUpdatedAt`, `vatNumbers`, `prospectingOpposed`, `partial` |
@@ -49,3 +51,4 @@ These are the destinations the clients request. Verify your transport’s proxy 
 | --- | --- | --- | --- |
 | VIES | `ec.europa.eu` | URL | no |
 | Recherche d’entreprises | `recherche-entreprises.api.gouv.fr` | URL | yes |
+| Brønnøysund | `data.brreg.no` | URL | yes |

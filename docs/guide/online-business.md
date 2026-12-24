@@ -1,4 +1,4 @@
-# Institutional records in France
+# Institutional records in France and Norway
 
 **Unreleased.** These clients are available in the source tree only.
 
@@ -11,6 +11,7 @@ Each method calls the PSR-18 client at most once for a GET. The underlying HTTP 
 | Client | Response limit | What `NotFound` means | Other missing replies |
 | --- | ---: | --- | --- |
 | RechercheClient | 512 KiB | An exact search with zero results | HTTP 404 is `Unavailable`. A matched unit without the requested establishment is `Unknown`. |
+| BrregClient | 256 KiB | HTTP 404 without content, as [documented](https://data.brreg.no/enhetsregisteret/api/dokumentasjon/no/index.html) for this main unit | HTTP 410 for the same number is `Removed`. A 404 page with content is `Unavailable`. An intermediary returning the same complete, empty 404 as the register is indistinguishable from a genuine miss. |
 
 Limits apply to the response stream. The reader can consume one extra byte to detect overflow. Multiple candidates yield `Ambiguous`. A conflicting key yields `Malformed`. A record matching a specific exclusion yields `OutOfScope` without any of its data. Check the organization independently before sending its identifier. Pace calls across your workers and respect `retryAfterSeconds`. Avoid bursts and repeated queries. Keep request URLs and response data out of traces, logs and storage.
 
@@ -63,3 +64,28 @@ The [search contract](https://recherche-entreprises.api.gouv.fr/openapi.json) ig
 `prospectingOpposed` repeats the objection to commercial prospecting recorded in the French National Business Register (RNE). Treat null as unknown. It never grants permission. Check the current status at the source before any prospecting and follow the [Sirene dissemination rules](https://www.data.gouv.fr/dataservices/api-sirene-open-data). Do not reconstruct masked data. Maximum rates are **7 requests per second per IP** and **30 per second per autonomous system number (ASN)**. Under heavy load the operator can restrict access and serve public bodies first. Coordinate both across applications and respect backoff on HTTP 429.
 
 Credit DINUM and the relevant source under [Licence Ouverte 2.0](https://www.data.gouv.fr/pages/legal/licences/etalab-2-0). Show its last update or provide an effective link to the dated source. `unitUpdatedAt` is the last INSEE update of the legal unit (`date_mise_a_jour_insee`), without a time zone. It is null for a unit absent from Sirene. The client ignores `date_mise_a_jour`, which follows the search index in the [published source](https://github.com/annuaire-entreprises-data-gouv-fr/search-infra). Obtain the [DGFiP source update](https://www.data.gouv.fr/datasets/numeros-de-tva-intracommunautaire-francais) separately for VAT data. Never present the observation time as the source update.
+
+## Norway
+
+```php
+use Stdnum\NO\Organisasjonsnummer;
+use Stdnum\Online\Brreg\BrregClient;
+
+$norway = new BrregClient($transport);
+$unit = $norway->lookup(new Organisasjonsnummer('987654309'), institutional: true);
+$reportedMva = $unit->value?->vatRegistered;
+$deletionDate = $unit->value?->deletedOn;
+$businessCode = $unit->value?->businessPostalCode;
+```
+
+The Norwegian value added tax register is known as the MVA register. The [Enhetsregisteret v2 main-unit endpoint](https://data.brreg.no/enhetsregisteret/api/dokumentasjon/no/index.html) reports `registrertIMvaregisteret` directly. Test `$reportedMva === false` for an explicit negative. Null means unknown. Keep `vatRegisteredOn` separate from `deletedOn`. The client declines an unconfirmed institutional input locally and rejects a returned [ENK sole proprietorship or PERS individual](https://www.brreg.no/bedrift/organisasjonsformer/). A missing or unusable form leaves the record partial with neither MVA nor postal code.
+
+The filter compares the trimmed text with ENK and PERS. Other nonempty text of up to 128 bytes without ASCII control characters can pass, even an unfamiliar code or punctuation. The register does not say whether the forms BO, SAM and TVAM can concern an individual, so confirm those yourself.
+
+The register documents an empty HTTP 404 for a miss. An HTML error page, an explicit read failure or a conflicting `Content-Length` gives `Unavailable`. The service need not send `Content-Length: 0`. If a transfer stops before the first byte and the HTTP client reports clean EOF with no useful length or error, the PSR-7 response can look exactly like a genuine empty 404. Use an HTTP stack that reports broken transfers and seek independent confirmation for consequential decisions.
+
+A deleted unit answers with status 200, a `deletedOn` date and fewer fields. Its MVA flag is null and the record is complete. A unit withdrawn from the open data, for example for legal reasons, answers 410 and yields `Removed`. The register asks holders of copies to delete them too.
+
+`businessPostalCode` comes from `forretningsadresse.postnummer` with country NO. The separate mailing address is ignored. The client omits the code for deleted units and for business addresses with an FADR annotation. Preserve the four digits including leading zeros.
+
+When using these results, credit [Brønnøysundregistrene](https://www.brreg.no/bruke-data-fra-bronnoysundregistrene/datasett-og-api/) as supplying data under [NLOD 2.0](https://data.norge.no/nlod/en/2.0). Link both, mention the selected fields and identify any further changes. Avoid misleading presentation and implied endorsement. Stop using and remove information outside the license.
