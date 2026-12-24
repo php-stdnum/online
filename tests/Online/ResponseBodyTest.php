@@ -9,8 +9,10 @@ declare(strict_types=1);
 use Nyholm\Psr7\Response;
 use Nyholm\Psr7\Stream;
 use Psr\Http\Message\StreamInterface;
+use Stdnum\GB\CompanyNumber;
 use Stdnum\NO\Organisasjonsnummer;
 use Stdnum\Online\Brreg\BrregClient;
+use Stdnum\Online\CompaniesHouse\CompaniesHouseClient;
 use Stdnum\Online\Krs\KrsClient;
 use Stdnum\Online\Krs\Register;
 use Stdnum\Online\Outcome;
@@ -157,12 +159,16 @@ it('retains the HTTP failure and delay when an error page cannot be read', funct
         }
     };
     $response = new Response($status, ['Retry-After' => '45'], $warning);
-    $http = new FakeHttp($response);
+    $http = new FakeHttp($response, $response);
     $krs = (new KrsClient($http->transport()))->lookup(new Krs('0000001234'), Register::Entrepreneurs);
-    expect($krs->outcome)->toBe($expected)
-        ->and($krs->httpStatus)->toBe($status)
-        ->and($krs->retryAfterSeconds)->toBe(45)
-        ->and($krs->value)->toBeNull();
+    $company = (new CompaniesHouseClient($http->transport()))->status(new CompanyNumber('12345'));
+    foreach ([$krs, $company] as $result) {
+        expect($result->outcome)->toBe($expected)
+            ->and($result->httpStatus)->toBe($status)
+            ->and($result->retryAfterSeconds)->toBe(45)
+            ->and($result->value)->toBeNull();
+    }
+    expect($http->requests)->toHaveCount(2);
 })->with([
     [400, Outcome::ServiceError],
     [404, Outcome::Unavailable],

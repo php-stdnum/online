@@ -37,6 +37,7 @@ Read `verdict` and keep `Undetermined` pending. A negative answer applies only t
 | Method | `value` | Properties |
 | --- | --- | --- |
 | `BrregClient::lookup()` | `Brreg\Entity` | `number`, `vatRegistered`, `vatRegisteredOn`, `deletedOn`, `businessPostalCode`, `partial` |
+| `CompaniesHouseClient::status()` | `CompaniesHouse\CompanyStatus` | `company`, `status` |
 | `RechercheClient::entity()` | `France\LegalUnit` | `siren`, `active`, `unitUpdatedAt`, `headquarters`, `retainedSiren`, `prospectingOpposed`, `partial` |
 | `RechercheClient::establishment()` | `France\LegalUnit` | `siren`, `active`, `unitUpdatedAt`, `establishment`, `establishmentActive`, `headquartersPostalCode`, `prospectingOpposed`, `partial` |
 | `RechercheClient::vatNumbers()` | `France\LegalUnit` | `siren`, `active`, `unitUpdatedAt`, `vatNumbers`, `prospectingOpposed`, `partial` |
@@ -73,3 +74,4 @@ These are the destinations the clients request. Verify your transport’s proxy 
 | Brønnøysund | `data.brreg.no` | URL | yes |
 | PRH | `avoindata.prh.fi` | URL | no |
 | KRS | `api-krs.ms.gov.pl` | URL | no |
+| Companies House | `data.companieshouse.gov.uk` | URL | no |
