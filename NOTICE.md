@@ -5,3 +5,7 @@ Client code is licensed under the [MIT license](https://github.com/php-stdnum/on
 ## Online data sources
 
 The [European Commission’s VIES service](https://ec.europa.eu/taxation_customs/vies/#/disclaimer) checks registration for intra-EU transactions. Use it only for the permitted purpose. Member states maintain the underlying information. A check grants no publication rights.
+
+The institutional clients select fields from public records on request. The package contains no copies of these records. Selected business fields can include domestic postal codes. Respect dissemination restrictions and do not infer a delivery address. Keep the credits and identify any changes when sharing permitted results. A response label alone may not satisfy attribution requirements. These notes reflect materials reviewed in December 2026. Recheck the applicable terms, attribution, quotas and service lifetimes before use.
+
+- Recherche d’entreprises (DINUM) uses [INSEE Sirene](https://www.data.gouv.fr/dataservices/api-sirene-open-data) and [DGFiP VAT data](https://www.data.gouv.fr/datasets/numeros-de-tva-intracommunautaire-francais) under [Licence Ouverte 2.0](https://www.etalab.gouv.fr/wp-content/uploads/2017/04/ETALAB-Licence-Ouverte-v2.0.pdf). Cite each source and its last update. Respect current dissemination restrictions.

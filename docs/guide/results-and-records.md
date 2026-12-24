@@ -30,6 +30,17 @@ Every lookup has an `outcome`. A direct check that ends as `Undetermined` gives 
 | `ViesClient::verify()` | Is the VAT registration valid for intra-EU trade? |
 
 Read `verdict` and keep `Undetermined` pending. A negative answer applies only to the question asked. Each result includes `source`, `observedAt`, `httpStatus` and `retryAfterSeconds`. Direct checks also expose `reason`, `fromCache` and the optional VIES `trader`. See [diagnostic output](online-verification.md#record-or-serialize-a-result).
+
+## Records
+
+| Method | `value` | Properties |
+| --- | --- | --- |
+| `RechercheClient::entity()` | `France\LegalUnit` | `siren`, `active`, `unitUpdatedAt`, `headquarters`, `retainedSiren`, `prospectingOpposed`, `partial` |
+| `RechercheClient::establishment()` | `France\LegalUnit` | `siren`, `active`, `unitUpdatedAt`, `establishment`, `establishmentActive`, `headquartersPostalCode`, `prospectingOpposed`, `partial` |
+| `RechercheClient::vatNumbers()` | `France\LegalUnit` | `siren`, `active`, `unitUpdatedAt`, `vatNumbers`, `prospectingOpposed`, `partial` |
+
+A French VAT list that was requested and explicitly empty is distinct from an unrequested list.
+
 ## What each call sends
 
 These are the destinations the clients request. Verify your transport’s proxy and redirect settings. A URL usually ends up in the access log of the service and of any proxy between you.
@@ -37,3 +48,4 @@ These are the destinations the clients request. Verify your transport’s proxy 
 | Service | Host | Identifier travels in | `institutional: true` |
 | --- | --- | --- | --- |
 | VIES | `ec.europa.eu` | URL | no |
+| Recherche d’entreprises | `recherche-entreprises.api.gouv.fr` | URL | yes |

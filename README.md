@@ -1,6 +1,6 @@
 # php-stdnum/online
 
-Check intra-EU VAT registration with VIES from PHP. You pass a validated [php-stdnum](https://github.com/php-stdnum/php-stdnum) object to the client for one service. Nothing is sent until you call a method, and your application supplies the HTTP client.
+Check validated identifiers against VIES and other public registers from PHP. You pass a validated [php-stdnum](https://github.com/php-stdnum/php-stdnum) object to the client for one service. Nothing is sent until you call a method, and your application supplies the HTTP client.
 
 **Unreleased.** The installation commands below describe the packages after publication. For a local checkout, see [Contributing](https://github.com/php-stdnum/online/blob/main/CONTRIBUTING.md).
 

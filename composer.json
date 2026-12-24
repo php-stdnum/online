@@ -1,6 +1,6 @@
 {
     "name": "php-stdnum/online",
-    "description": "Check intra-EU VAT registration with VIES through an injected PSR-18 client.",
+    "description": "Check identifiers against VIES and other public registers through an injected PSR-18 client.",
     "type": "library",
     "license": "MIT",
     "homepage": "https://php-stdnum.org/",

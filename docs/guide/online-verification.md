@@ -2,6 +2,8 @@
 
 Validation, detection, conversion and generation never leave your server. To ask a register about a number, choose the client for that service and call it yourself. Send only the public identifier of a known organization or publication, never a personal identifier, a name or customer data. [What each call sends](results-and-records.md#what-each-call-sends) lists the host and where the identifier travels.
 
+Some methods take `institutional: true`. Pass it only when you have confirmed that the subject is an organization and not a private person or a sole trader. The library cannot check that and does not store your answer. With `false` it sends nothing and returns `OutOfScope`.
+
 ## Service directory
 
 Each guide describes the service, its terms, input types and example calls.
@@ -13,6 +15,7 @@ The last column distinguishes observed replies from simulated examples and docum
 | Service and example | Input and observation | Rate limit or condition | Evidence |
 | --- | --- | --- | --- |
 | [VIES](vies.md) | Eligible VAT → intra-EU registration | Authorized purpose, optional cache | Offline checks against simulated replies |
+| [Recherche d’entreprises](online-business.md#france) | SIREN, SIRET → unit, headquarters, reference SIREN, VAT list, seat postal code | 7/s/IP and 30/s/ASN, organizations with public Sirene data | Observed: unit, establishment match, VAT list. INSEE date, objection to prospecting, legal category, unit dissemination (`statut_diffusion`), establishment state and dissemination (`statut_diffusion_etablissement`), reference SIREN and postal code by schema. |
 
 ### Run the examples offline
 
@@ -174,6 +177,17 @@ Decoded JSON can take much more memory than the raw body. Allow space for the HT
 
 A lookup returns a record or a list. A direct check returns a [VerificationResult](#direct-checks) with the answer to one question.
 
+### Lookups
+
+Check `$result->outcome` first. `Found` carries a typed `value`, and every other outcome leaves it null. [Results and records](results-and-records.md) lists all outcomes and the properties of each record.
+
+- `NotFound` is the answer of this service to this query. The library reports it only when the reply has the exact form that the service uses for a miss. A generic 404 cannot establish absence. Check the service guide for its handling of unknown responses.
+- False, null and an empty list mean different things. False is a reported negative. Null means that the service did not report the field or the library could not use it. An empty list means that nothing usable was listed.
+- `partial` is true when something in an otherwise usable record was missing or unusable.
+- `ConfigurationError` points to your own setup, such as a missing PSR-17 factory.
+
+No failure says anything about the identifier itself. Offline validation has its own reasons.
+
 ### Direct checks
 
 [VIES](vies.md) answers a specific question about VAT registration. The [VIES example](vies-example.php) handles all three verdicts.
@@ -184,6 +198,7 @@ If a service closes for good, a later release returns `Discontinued` without sen
 ### Metadata and diagnostics
 
 * `source` is an untranslated display label. It can vary by operation and change over time. Store your own provider and operation keys alongside it.
+* Some lookup values carry `partial` or `issues`. These describe incomplete or unusable fields within an otherwise usable answer. See the provider guide for the specific names.
 * `observedAt` is the UTC response or decision time, independent of register effective dates. A VIES cache hit preserves the original observation.
 * `httpStatus` can be null for local outcomes and transport failures.
 * `retryAfterSeconds` is the longest recognizable delay across separate or combined `Retry-After` fields. It accepts seconds and HTTP dates, also honoring an explicit unit such as `3 seconds`. Overflow saturates at `PHP_INT_MAX`. Unreadable fragments cannot cancel a valid delay. No usable value gives null. Date conversion depends on accurate UTC at receipt. A null delay gives no permission to retry.

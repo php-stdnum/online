@@ -1,0 +1,65 @@
+# Institutional records in France
+
+**Unreleased.** These clients are available in the source tree only.
+
+Use a [configured transport](online-verification.md) with finite timeouts, redirects and automatic retries disabled. Use the [offline setup](online-verification.md#run-the-examples-offline) for these synthetic examples. It supplies the `$transport` used below. In production, check that you may make the request and that the number belongs to an organization **before** sending any request. A valid identifier alone cannot tell you whether it belongs to a private trader. Never send a personal identifier or use these methods to find people.
+
+Use postal codes only for a verified institutional need. They may relate to a home office. Keep them out of public directories, logs and unsolicited marketing. A registry code alone cannot establish occupancy, delivery or a current operating address. The clients omit street names and other address text.
+
+Each method calls the PSR-18 client at most once for a GET. The underlying HTTP implementation can still retransmit a request. The outer result describes the request, its source and the UTC observation time. Check `outcome` before interpreting `value`. When a record has `partial` set, some requested information was absent or unusable. Other fields can still be useful. Never infer a negative from a missing field. A successful projection does not guarantee a complete registry history.
+
+| Client | Response limit | What `NotFound` means | Other missing replies |
+| --- | ---: | --- | --- |
+| RechercheClient | 512 KiB | An exact search with zero results | HTTP 404 is `Unavailable`. A matched unit without the requested establishment is `Unknown`. |
+
+Limits apply to the response stream. The reader can consume one extra byte to detect overflow. Multiple candidates yield `Ambiguous`. A conflicting key yields `Malformed`. A record matching a specific exclusion yields `OutOfScope` without any of its data. Check the organization independently before sending its identifier. Pace calls across your workers and respect `retryAfterSeconds`. Avoid bursts and repeated queries. Keep request URLs and response data out of traces, logs and storage.
+
+## France
+
+```php
+use Stdnum\FR\Siren;
+use Stdnum\FR\Siret;
+use Stdnum\Online\France\RechercheClient;
+
+$france = new RechercheClient($transport);
+$siren = new Siren('123456782');
+
+$unit = $france->entity($siren, institutional: true);
+$headquarters = $unit->value?->headquarters;
+$retained = $unit->value?->retainedSiren;
+
+$site = $france->establishment(new Siret('12345678200010'), institutional: true);
+$reportedParent = $site->value?->siren;
+$siteActive = $site->value?->establishmentActive;
+$officeCode = $site->value?->headquartersPostalCode;
+
+$vat = $france->vatNumbers($siren, institutional: true);
+$reportedNumbers = $vat->value?->vatNumbers;
+```
+
+[Recherche d’entreprises](https://www.data.gouv.fr/dataservices/api-recherche-dentreprises) can show the recorded headquarters for a SIREN even when the matching establishments list is empty. Treat that list as search results. It can omit sites. A SIRET lookup requires one matching establishment and the same SIREN in the parent record. Two rows for the same SIRET give `Ambiguous` with no record, even when they agree.
+
+The unit’s `active` uses A/C and the site’s `establishmentActive` uses A/F. If the single matching row and the headquarters report different states for the same SIRET, `establishmentActive` is null and `partial` is true. The [offline conversions](https://github.com/php-stdnum/php-stdnum/blob/v0.5.1/docs/guide/relationships.md) extract the parent or construct a SIRET with a supplied NIC without checking the register.
+
+When INSEE reports a duplicate assignment in [`siren_conserve`](https://recherche-entreprises.api.gouv.fr/openapi.json), `entity()` keeps the original query and exposes the distinct reference SIREN as `retainedSiren`. It never follows the reference. Null means no usable reference was returned. A malformed or self-referential value marks the result partial.
+
+Only an exact SIRET lookup can expose `headquartersPostalCode`. The matching establishment and headquarters must agree on their SIRET, headquarters role, commune and postal code. Each must have `statut_diffusion_etablissement` set to O. The client skips foreign addresses and withholds inconsistent locations. A branch can still have a public SIRET without an available headquarters code. See [INSEE on partial disclosure](https://www.insee.fr/fr/information/7076590).
+
+Only `vatNumbers()` requests the DGFiP list. Keep the query with the returned record and check `partial` before using its `vatNumbers` field.
+
+| Query and reply | `vatNumbers` | Effect on `partial` |
+| --- | --- | --- |
+| `entity()` or `establishment()` | `null` | None |
+| `vatNumbers()` with an explicit null or empty list | `[]` | None |
+| `vatNumbers()` with a missing or unreadable field | `null` | Set to true |
+| `vatNumbers()` with a list of numbers | Distinct `Stdnum\FR\Vat` values for this SIREN | Set to true if any entry is unusable |
+
+The service can send null when it has no number to publish. A list of unusable entries also yields `[]`, with `partial` set. Other fields can make any of these records partial. An empty list cannot establish non-registration. This snapshot supplies no individual effective dates and makes no VIES call.
+
+The client sends `User-Agent: php-stdnum (institutional SIREN/SIRET lookup)`. A default client header will not replace it.
+
+The [search contract](https://recherche-entreprises.api.gouv.fr/openapi.json) ignores filters on direct keys. Set `institutional` only after independent confirmation. False prevents dispatch. All three methods then require full dissemination (`statut_diffusion` O) and a four-digit [INSEE legal category](https://www.insee.fr/fr/information/2028129). They return `OutOfScope` for a sole trader (every category beginning with 1), for the groups of natural persons 2110, 2210 and 2310, and when either field is absent. A null category or dissemination status and the statuses N and P also give `OutOfScope`. An invalid category format with full dissemination gives `Malformed`. A four-digit code outside the exclusions can pass even if unlisted. Headquarters disclosure is checked separately.
+
+`prospectingOpposed` repeats the objection to commercial prospecting recorded in the French National Business Register (RNE). Treat null as unknown. It never grants permission. Check the current status at the source before any prospecting and follow the [Sirene dissemination rules](https://www.data.gouv.fr/dataservices/api-sirene-open-data). Do not reconstruct masked data. Maximum rates are **7 requests per second per IP** and **30 per second per autonomous system number (ASN)**. Under heavy load the operator can restrict access and serve public bodies first. Coordinate both across applications and respect backoff on HTTP 429.
+
+Credit DINUM and the relevant source under [Licence Ouverte 2.0](https://www.data.gouv.fr/pages/legal/licences/etalab-2-0). Show its last update or provide an effective link to the dated source. `unitUpdatedAt` is the last INSEE update of the legal unit (`date_mise_a_jour_insee`), without a time zone. It is null for a unit absent from Sirene. The client ignores `date_mise_a_jour`, which follows the search index in the [published source](https://github.com/annuaire-entreprises-data-gouv-fr/search-infra). Obtain the [DGFiP source update](https://www.data.gouv.fr/datasets/numeros-de-tva-intracommunautaire-francais) separately for VAT data. Never present the observation time as the source update.
