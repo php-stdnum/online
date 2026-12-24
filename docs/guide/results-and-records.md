@@ -50,6 +50,7 @@ Read `verdict` and keep `Undetermined` pending. A negative answer applies only t
 | `RechercheClient::entity()` | `France\LegalUnit` | `siren`, `active`, `unitUpdatedAt`, `headquarters`, `retainedSiren`, `prospectingOpposed`, `partial` |
 | `RechercheClient::establishment()` | `France\LegalUnit` | `siren`, `active`, `unitUpdatedAt`, `establishment`, `establishmentActive`, `headquartersPostalCode`, `prospectingOpposed`, `partial` |
 | `RechercheClient::vatNumbers()` | `France\LegalUnit` | `siren`, `active`, `unitUpdatedAt`, `vatNumbers`, `prospectingOpposed`, `partial` |
+| `GeoFranceClient::communes()` | `GeoFrance\Communes` | `postalCode`, `communes`, `partial` |
 | `KasClient::status()` | `Kas\Registration` | `nip`, `date`, `status` |
 | `KrsClient::lookup()` | `Krs\Extract` | `krs`, `register`, `asOf`, `generatedAt`, `nip`, `partial` |
 | `PrhClient::lookup()` | `Prh\Company` | `businessId`, `businessStatus`, `tradeRegisterStatus`, `lastModified`, `vatEntries`, `streetPostalCode`, `mailingPostalCode`, `partial` |
@@ -91,3 +92,4 @@ These are the destinations the clients request. Verify your transport’s proxy 
 | CRO | `opendata.cro.ie` | URL | no |
 | Swiss UID | `www.uid-wse.admin.ch` | POST body | yes |
 | NPPES | `npiregistry.cms.hhs.gov` | URL | yes |
+| API Géo | `geo.api.gouv.fr` | URL | no |

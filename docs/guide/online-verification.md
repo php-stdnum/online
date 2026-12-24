@@ -26,6 +26,7 @@ The last column distinguishes observed replies from simulated examples and docum
 | [CRO](online-registers.md#irish-companies-registration-office) | Company number → snapshot status | — Check current resource UUID | Observed: status. Both dates were absent. |
 | [Swiss UID](online-registers.md#swiss-uid-publicservices) | UID or VAT → assignment or active VAT | 20/min combined, DOM | Observed: a positive verdict from each operation. Negative verdicts by specification. |
 | [NPPES](online-additional.md#us-organization-directory) | NPI → NPI-2 listing | — Occasional organization checks | Observed: one public organization |
+| [API Géo](online-additional.md#french-postal-codes-and-communes) | French postal code → communes | 50/s/IP | Observed: communes of one postal code |
 
 ### Run the examples offline
 

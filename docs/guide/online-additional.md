@@ -84,3 +84,23 @@ $message = match ($result->verdict) {
 Never submit an individual NPI. Responses can contain contact details, so disable HTTP logging and storage. A negative verdict cannot distinguish deactivation from absence or another type. A bare HTTP 404 leaves the verdict undetermined with reason `Unavailable`. A listing in the [daily directory](https://www.cms.gov/medicare/regulations-guidance/administrative-simplification/data-dissemination) does not establish a license, credential or ability to practice. The listing format was observed for one organization.
 
 CMS does not document the format of an error. Check known organizations only occasionally. CMS applies an hourly limit without publishing its size and requires the downloadable file for bulk queries. The client does not paginate or issue bulk queries. Read limit 256 KiB.
+
+## French postal codes and communes
+
+```php
+use Stdnum\FR\CodePostal;
+use Stdnum\Online\GeoFrance\GeoFranceClient;
+
+$geo = new GeoFranceClient($transport);
+$result = $geo->communes(new CodePostal('01234'));
+if ($result->value !== null) {
+    $communes = $result->value->communes;
+    $partial = $result->value->partial;
+}
+```
+
+This synthetic example is for a fake transport. One [DINUM API Géo request](https://geo.api.gouv.fr/decoupage-administratif/communes) asks for current communes by postal code. Only rows with the exact code in `codesPostaux` contribute. A postal code can serve several communes, and each commune can have several postal codes. The result gives each distinct [INSEE commune code](https://www.insee.fr/fr/information/8740222) as reported text (`code`) and its optional `name`. A commune code can contain letters. For Paris, Lyon and Marseille the service returns the city, while Sirene addresses use the arrondissement code. Do not compare those two directly. Never infer a unique address, resident or delivery guarantee.
+
+An empty list yields `NotFound`. Conflicting names for one commune code yield `Ambiguous`. A nonempty reply with no usable exact match yields `Malformed`. Inspect `partial` for unusable rows or absent names. Even a clean reply cannot establish complete geographical coverage. The client caps the body at 256 KiB. Coordinate [50 requests per second per IP](https://www.data.gouv.fr/dataservices/api-decoupage-administratif-api-geo) across applications. [DINUM may retain submitted data](https://geo.api.gouv.fr/cgu). Send only the postal code.
+
+Credit DINUM API Géo, INSEE and La Poste under the [Licence Ouverte 2.0](https://www.data.gouv.fr/pages/legal/licences/etalab-2-0). Link to the [data sources](https://github.com/datagouv/decoupage-administratif#sources) and include the latest applicable data update when displaying results. The observation time records the lookup and cannot establish the date of the underlying data.
