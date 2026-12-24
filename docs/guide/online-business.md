@@ -1,4 +1,4 @@
-# Institutional records in France and Norway
+# Institutional records in France, Norway and Finland
 
 **Unreleased.** These clients are available in the source tree only.
 
@@ -12,6 +12,7 @@ Each method calls the PSR-18 client at most once for a GET. The underlying HTTP 
 | --- | ---: | --- | --- |
 | RechercheClient | 512 KiB | An exact search with zero results | HTTP 404 is `Unavailable`. A matched unit without the requested establishment is `Unknown`. |
 | BrregClient | 256 KiB | HTTP 404 without content, as [documented](https://data.brreg.no/enhetsregisteret/api/dokumentasjon/no/index.html) for this main unit | HTTP 410 for the same number is `Removed`. A 404 page with content is `Unavailable`. An intermediary returning the same complete, empty 404 as the register is indistinguishable from a genuine miss. |
+| PrhClient | 512 KiB | Zero results for this Business ID in the covered companies | HTTP 404 is `Unavailable`. |
 
 Limits apply to the response stream. The reader can consume one extra byte to detect overflow. Multiple candidates yield `Ambiguous`. A conflicting key yields `Malformed`. A record matching a specific exclusion yields `OutOfScope` without any of its data. Check the organization independently before sending its identifier. Pace calls across your workers and respect `retryAfterSeconds`. Avoid bursts and repeated queries. Keep request URLs and response data out of traces, logs and storage.
 
@@ -89,3 +90,42 @@ A deleted unit answers with status 200, a `deletedOn` date and fewer fields. Its
 `businessPostalCode` comes from `forretningsadresse.postnummer` with country NO. The separate mailing address is ignored. The client omits the code for deleted units and for business addresses with an FADR annotation. Preserve the four digits including leading zeros.
 
 When using these results, credit [Brønnøysundregistrene](https://www.brreg.no/bruke-data-fra-bronnoysundregistrene/datasett-og-api/) as supplying data under [NLOD 2.0](https://data.norge.no/nlod/en/2.0). Link both, mention the selected fields and identify any further changes. Avoid misleading presentation and implied endorsement. Stop using and remove information outside the license.
+
+## Finland
+
+```php
+use Stdnum\FI\Ytunnus;
+use Stdnum\Online\Prh\PrhClient;
+
+$finland = new PrhClient($transport);
+$record = $finland->lookup(new Ytunnus('0123450-3'));
+$businessStatus = $record->value?->businessStatus;
+$streetCode = $record->value?->streetPostalCode;
+$mailingCode = $record->value?->mailingPostalCode;
+$periods = [];
+foreach ($record->value?->vatEntries ?? [] as $entry) {
+    $periods[] = [$entry->role, $entry->start, $entry->end];
+}
+```
+
+The daily [PRH open data service](https://avoindata.prh.fi/en/info/swagger-ui) covers companies registered or pending at the Trade Register and excludes private traders. Check the [Business ID status](https://avoindata.prh.fi/opendata-ytj-api/v3/description?code=STATUS3&lang=en) independently of the trade register code. For example, `BusinessStatus::Pending` concerns the ID, while `tradeRegisterStatus` of `'1'` means registered in the Trade Register. The client accepts the single digits 0 to 4 for the latter. The schema does not fix that range. `lastModified` is a source timestamp without a time zone.
+
+The client reads VAT entries from [register 6](https://avoindata.prh.fi/opendata-ytj-api/v3/description?code=REK&lang=en) and preserves the [registration type](https://avoindata.prh.fi/opendata-ytj-api/v3/description?code=REK_KDI&lang=en) and dates for each recognized entry. Each `role` is a `Stdnum\Online\Prh\VatRole`. For example, `Business` covers business activity, `ImmovableProperty` concerns real estate and `EuServicesNotification` records a duty to notify.
+
+Periods can overlap. An absent end date cannot prove a current obligation. An unknown type or an entry marked incorrect sets `partial`. A null list indicates unavailable data, while an empty list contains no usable VAT entries.
+
+The [PRH v3 Address schema](https://avoindata.prh.fi/opendata-ytj-api/v3/schema?lang=en) separates street (1) from mailing (2). The client reads `streetPostalCode` and `mailingPostalCode` independently for up to two addresses. **More than two addresses** leave both codes null and set `partial`.
+
+| Evidence for one role | Postal code | Effect on `partial` |
+| --- | --- | --- |
+| Country `FI` and a valid five-digit string | Kept | None |
+| No country, consistent municipality and a valid five-digit string | Kept | None |
+| Another two-letter uppercase country code | Null | None |
+| No address or no postal code | Null | None |
+| No country and no usable municipality, or conflicting municipalities | Null | Set to true |
+| Malformed country or unusable Finnish postal code | Null | Set to true |
+| Two addresses with a postal code for this role, even the same code | Null | Set to true |
+
+The schema makes `country` optional. For an omitted, null or empty country the client requires at least one three-digit municipality code in the post offices. All non-null codes must have that form and agree. This checks consistency only. It cannot verify municipality membership or establish the country.
+
+Credit PRH and link the original data and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Mention that these are selected fields and identify any other changes. Retain applicable notices. Avoid PRH or YTJ logos and presentation suggesting an official service.

@@ -40,8 +40,26 @@ Read `verdict` and keep `Undetermined` pending. A negative answer applies only t
 | `RechercheClient::entity()` | `France\LegalUnit` | `siren`, `active`, `unitUpdatedAt`, `headquarters`, `retainedSiren`, `prospectingOpposed`, `partial` |
 | `RechercheClient::establishment()` | `France\LegalUnit` | `siren`, `active`, `unitUpdatedAt`, `establishment`, `establishmentActive`, `headquartersPostalCode`, `prospectingOpposed`, `partial` |
 | `RechercheClient::vatNumbers()` | `France\LegalUnit` | `siren`, `active`, `unitUpdatedAt`, `vatNumbers`, `prospectingOpposed`, `partial` |
+| `PrhClient::lookup()` | `Prh\Company` | `businessId`, `businessStatus`, `tradeRegisterStatus`, `lastModified`, `vatEntries`, `streetPostalCode`, `mailingPostalCode`, `partial` |
 
 A French VAT list that was requested and explicitly empty is distinct from an unrequested list.
+
+## Finnish VAT entries
+
+`Stdnum\Online\Prh\VatRole` keeps the registration type that PRH reports for each entry. `Business` is liability for business activity. `ForeignCompanyNotification` and `EuServicesNotification` record a duty to notify and do not establish VAT liability. PRH publishes [the full text of each code](https://avoindata.prh.fi/opendata-ytj-api/v3/description?code=REK_KDI&lang=en).
+
+| Case | PRH code |
+| --- | --- |
+| `Business` | 80 |
+| `ImmovableProperty` | 82 |
+| `AgricultureAndForestry` | 83 |
+| `ReindeerHusbandry` | 84 |
+| `ForeignCompanyNotification` | 85 |
+| `BuyerOrSelfSupply` | 86 |
+| `EuServicesNotification` | 87 |
+| `Art` | 88 |
+| `GrazingAssociationCoOwner` | P84 |
+| `GroupMember` | V80 |
 
 ## What each call sends
 
@@ -52,3 +70,4 @@ These are the destinations the clients request. Verify your transport’s proxy 
 | VIES | `ec.europa.eu` | URL | no |
 | Recherche d’entreprises | `recherche-entreprises.api.gouv.fr` | URL | yes |
 | Brønnøysund | `data.brreg.no` | URL | yes |
+| PRH | `avoindata.prh.fi` | URL | no |

@@ -17,6 +17,7 @@ The last column distinguishes observed replies from simulated examples and docum
 | [VIES](vies.md) | Eligible VAT → intra-EU registration | Authorized purpose, optional cache | Offline checks against simulated replies |
 | [Recherche d’entreprises](online-business.md#france) | SIREN, SIRET → unit, headquarters, reference SIREN, VAT list, seat postal code | 7/s/IP and 30/s/ASN, organizations with public Sirene data | Observed: unit, establishment match, VAT list. INSEE date, objection to prospecting, legal category, unit dissemination (`statut_diffusion`), establishment state and dissemination (`statut_diffusion_etablissement`), reference SIREN and postal code by schema. |
 | [Brønnøysund](online-business.md#norway) | Organization number → main unit, VAT and business postal code | — Institutional units only | Observed: main unit with business address. Deleted and removed units by schema. |
+| [PRH](online-business.md#finland) | Business ID → status, VAT periods and postal codes | — Trade Register scope | Observed: Business ID status, both address roles, VAT entries. Finnish addresses carried no country. |
 
 ### Run the examples offline
 
