@@ -29,6 +29,7 @@ The last column distinguishes observed replies from simulated examples and docum
 | [API Géo](online-additional.md#french-postal-codes-and-communes) | French postal code → communes | 50/s/IP | Observed: communes of one postal code |
 | [ROR](online-scholarly.md#ror-v2) | ROR, institutional ISNI → status and links | 2,000/5 min/IP, see the client ID notice | Observed: records, an ISNI query and four relationship roles. Predecessor by schema. |
 | [Crossref](online-scholarly.md#crossref) | DOI, ISSN, ISBN → agency, journal, works | One in flight, 5/s single, 1/s lists | Successful requests for agency, work, journal, works by ISSN and works by ISBN-13. |
+| [DataCite](online-scholarly.md#datacite) | DOI → Findable, versions, publisher, containers | 500/5 min/IP | Observed: Findable record with version links. Publisher and containers by schema. |
 
 ### Run the examples offline
 

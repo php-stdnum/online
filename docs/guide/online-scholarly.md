@@ -117,8 +117,47 @@ $identified = new class ($httpClient) implements Psr\Http\Client\ClientInterface
 $transport = new Stdnum\Online\Transport($identified, $requestFactory, $streamFactory);
 ```
 
+## DataCite
+
+```php
+use Stdnum\Global\Doi;
+use Stdnum\Online\DataCite\DataCiteClient;
+use Stdnum\Online\DataCite\VersionRole;
+
+$result = (new DataCiteClient($transport))->lookup(new Doi('10.1234/example'));
+$publisher = $result->value?->publisherRor;
+$containers = $result->value?->containers;
+$otherRelations = $result->value?->otherDoiRelations;
+$parents = [];
+foreach ($result->value?->versions ?? [] as $edge) {
+    if ($edge->role === VersionRole::IsVersionOf) {
+        $parents[] = $edge->target;
+    }
+}
+```
+
+The [Public API](https://support.datacite.org/docs/rest-api) returns only Findable records. The client checks both DOI fields and the state. `updated` is the reported UTC timestamp. `resourceTypeGeneral` is the reported category. Both can be absent on a partial result. The response limit is 512 KiB. `NotFound` requires the absence of a `data` member and the error object shown in DataCite's public source, with its [documented text](https://support.datacite.org/docs/api-error-codes). According to that source, the service sends the same one for a draft, for a DOI that is only registered and for a DOI of another agency, so it never proves that the DOI does not exist.
+
+The request uses [structured publisher metadata](https://support.datacite.org/docs/datacite-rest-api-affiliation-and-publisher-default-change) with `publisher=true`. Only a declared ROR in the publisher field can supply `publisherRor`. A name or an author affiliation cannot substitute for it. The scheme name must be `ROR`. If supplied, the scheme URI must be `https://ror.org` with or without the final slash. A variant such as `ror`, a padded name or a ROR URI in the scheme name leaves `publisherRor` null and sets `partial`. The same applies to a malformed scheme, an identifier without a scheme or an unreadable publisher structure. The client ignores unrelated schemes. Valid relationships remain available independently.
+
+`containers` retains reported [ISBN and serial targets](https://datacite-metadata-schema.readthedocs.io/en/4.7/appendices/appendix-1/relatedIdentifierType/) with their `IsPartOf` or `IsPublishedIn` role. It reads both `relatedIdentifiers` and [`relatedItems`](https://datacite-metadata-schema.readthedocs.io/en/4.7/properties/relateditem/) and keeps one entry for the same role and number. An EISSN or LISSN becomes an `Issn`, without the distinction of medium. A citation never qualifies. `containers` is null when `relatedIdentifiers` was unavailable and `relatedItems` supplied no link. Check `partial` for invalid rows or a missing collection. A record can name its host publication in free text only, so an empty list does not prove that there is none.
+
+Each version link points from the queried DOI name to a target DOI name. [DataCite's relation vocabulary](https://datacite-metadata-schema.readthedocs.io/en/4.7/appendices/appendix-1/relationType/) distinguishes an instance of a work (`IsVersionOf`) from an updated edition of an earlier resource (`IsNewVersionOf`). The client preserves both roles and creates no inverse links.
+
+`otherDoiRelations` counts other reported DOI relationships with valid targets. If `relatedIdentifiers` is missing or unreadable, both `versions` and `otherDoiRelations` are null and `partial` is true. An explicit empty list gives `[]` and `0`. Check `partial` before drawing conclusions from either count or list.
+
+The [anonymous limit](https://support.datacite.org/docs/rate-limit) is 500 requests per IP per five minutes. A contact address in the `User-Agent` raises it to 1,000. The client sends `User-Agent: php-stdnum` without an address. To add one, adapt the Crossref decorator above to match only `api.datacite.org`. Use occasional direct API reads. For large collections DataCite publishes a [public data file](https://datacite.org/blog/announcing-datacites-first-public-data-file/).
+
+| Document | What it covers |
+| --- | --- |
+| [REST API documentation](https://support.datacite.org/docs/rest-api) | Members and non-members can use the Public API without authentication. |
+| [Data File Use Policy](https://support.datacite.org/docs/datacite-data-file-use-policy) | DataCite sets no conditions on access to its metadata, including through the APIs, and waives its rights under CC0. It can only waive rights that it owns. |
+| [Website terms](https://datacite.org/terms-and-conditions/) | They govern the use of the website. They forbid automated collection from it and commercial exploitation of its material, and they contain an indemnity for breaches. They do not mention the API, and the cited documents leave their application to API use unresolved. |
+
+This client reads the API only. It never reads DataCite web pages or the linked resource, whose own rights still apply. Credit DataCite. Review the applicable terms for your intended use, especially before commercial reuse.
+
 ## DOI scope
 
-A provider miss gives no global verdict on a DOI name or access to a publication. The client uses the [local DOI rules](https://github.com/php-stdnum/php-stdnum/blob/v0.5.1/docs/reference/publications-and-products.md#global-doi-provenance) for comparison. DOI path lookups reject standalone `.` and `..` path segments locally. The Crossref DOI filter also declines commas because they separate filters. Pass a DOI name without pre-encoding its suffix. In a path, a suffix slash becomes `%2F` and a literal percent sign becomes `%25`. An encoded DOI URL is decoded by the DOI parser before the client encodes the suffix. On 24 December 2026, the Crossref agency and work queries each accepted a DOI with an extra suffix slash. This confirms those requests only. These transport limits leave offline validation unchanged.
+A provider miss gives no global verdict on a DOI name or access to a publication. Both clients use the [local DOI rules](https://github.com/php-stdnum/php-stdnum/blob/v0.5.1/docs/reference/publications-and-products.md#global-doi-provenance) for comparison. DOI path lookups reject standalone `.` and `..` path segments locally. The Crossref DOI filter also declines commas because they separate filters. Pass a DOI name without pre-encoding its suffix. In a path, a suffix slash becomes `%2F` and a literal percent sign becomes `%25`. An encoded DOI URL is decoded by the DOI parser before the client encodes the suffix. On 24 December 2026, the Crossref agency and work queries and the DataCite record query each accepted a DOI with an extra suffix slash. This confirms those requests only. These transport limits leave offline validation unchanged.
 
 DOI® and DOI.ORG® are trademarks of the International DOI Foundation. These clients are independent implementations.

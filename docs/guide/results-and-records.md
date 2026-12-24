@@ -52,6 +52,7 @@ Read `verdict` and keep `Undetermined` pending. A negative answer applies only t
 | `CrossrefClient::journal()` | `Crossref\Journal` | `issn`, `serials`, `partial` |
 | `CrossrefClient::works()` | `Crossref\Works` | `issn`, `works`, `totalCandidates`, `nextCursor`, `partial` |
 | `CrossrefClient::worksByIsbn()` | `Crossref\IsbnWorks` | `isbn`, `works`, `totalCandidates`, `nextCursor`, `partial` |
+| `DataCiteClient::lookup()` | `DataCite\FindableRecord` | `doi`, `resourceTypeGeneral`, `updated`, `versions`, `otherDoiRelations`, `publisherRor`, `containers`, `partial` |
 | `RechercheClient::entity()` | `France\LegalUnit` | `siren`, `active`, `unitUpdatedAt`, `headquarters`, `retainedSiren`, `prospectingOpposed`, `partial` |
 | `RechercheClient::establishment()` | `France\LegalUnit` | `siren`, `active`, `unitUpdatedAt`, `establishment`, `establishmentActive`, `headquartersPostalCode`, `prospectingOpposed`, `partial` |
 | `RechercheClient::vatNumbers()` | `France\LegalUnit` | `siren`, `active`, `unitUpdatedAt`, `vatNumbers`, `prospectingOpposed`, `partial` |
@@ -62,7 +63,7 @@ Read `verdict` and keep `Undetermined` pending. A negative answer applies only t
 | `RorClient::lookup()` | `Ror\Organization` | `ror`, `status`, `lastModified`, `isnis`, `preferredIsni`, `relationships`, `partial` |
 | `RorClient::byIsni()` | `Ror\Matches` | `isni`, `matches`, `totalCandidates`, `nextPage`, `partial` |
 
-KAS returns `NotFound` for code B on the requested date. Code N describes a record without registration and still returns `Found`. A French VAT list that was requested and explicitly empty is distinct from an unrequested list.
+KAS returns `NotFound` for code B on the requested date. Code N describes a record without registration and still returns `Found`. A French VAT list that was requested and explicitly empty is distinct from an unrequested list. A missing DataCite relationship count is unknown, even when other fields are usable.
 
 ## Finnish VAT entries
 
@@ -102,3 +103,4 @@ These are the destinations the clients request. Verify your transport’s proxy 
 | API Géo | `geo.api.gouv.fr` | URL | no |
 | ROR | `api.ror.org` | URL | `byIsni()` only |
 | Crossref | `api.crossref.org` | URL | no |
+| DataCite | `api.datacite.org` | URL | no |
