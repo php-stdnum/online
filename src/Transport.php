@@ -44,6 +44,12 @@ final readonly class Transport
     ) {
     }
 
+    /** @internal Allows a provider to check the stream factory before reserving a request. */
+    public function supportsPost(): bool
+    {
+        return $this->streams !== null;
+    }
+
     /** @internal Also used to reject expired cache entries. */
     public function now(): DateTimeImmutable
     {

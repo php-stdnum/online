@@ -25,8 +25,8 @@ it('encodes the same five diagnostic fields for every outcome and never the valu
 })->with(Outcome::cases());
 
 it('keeps nulls in the encoded diagnostics', function () {
-    $result = new Result('Example', new DateTimeImmutable('2026-06-15T12:00:00Z'), Outcome::ConfigurationError);
-    expect(json_encode($result))->toBe('{"source":"Example","observedAt":"2026-06-15T12:00:00Z","outcome":"configuration_error","httpStatus":null,"retryAfterSeconds":null}');
+    $result = new Result('Example', new DateTimeImmutable('2026-06-15T12:00:00Z'), Outcome::GateFailure);
+    expect(json_encode($result))->toBe('{"source":"Example","observedAt":"2026-06-15T12:00:00Z","outcome":"gate_failure","httpStatus":null,"retryAfterSeconds":null}');
 });
 
 // Stored or exchanged values. Renaming one breaks consumers.
@@ -37,6 +37,7 @@ it('publishes a stable text value for each outcome', function () {
         'ServiceError' => 'service_error', 'AccessDenied' => 'access_denied', 'Throttled' => 'throttled',
         'Unavailable' => 'unavailable', 'Timeout' => 'timeout', 'TransportError' => 'transport_error', 'Discontinued' => 'discontinued',
         'Redirect' => 'redirect', 'TooLarge' => 'too_large',
+        'LocalThrottle' => 'local_throttle', 'GateFailure' => 'gate_failure',
     ]);
 });
 

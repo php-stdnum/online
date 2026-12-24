@@ -15,6 +15,7 @@ The last column distinguishes observed replies from simulated examples and docum
 | Service and example | Input and observation | Rate limit or condition | Evidence |
 | --- | --- | --- | --- |
 | [VIES](vies.md) | Eligible VAT → intra-EU registration | Authorized purpose, optional cache | Offline checks against simulated replies |
+| [ANAF v9](online-anaf.md#look-up-one-organization) | CUI → dated flags and possible ONRC, [batch](online-anaf.md#schedule-batches) | 1/s per operational client, 1–100 per call | Observed: single lookup, batch of two, miss with HTTP 404. Trade register number, activity code and larger batches simulated. |
 | [Recherche d’entreprises](online-business.md#france) | SIREN, SIRET → unit, headquarters, reference SIREN, VAT list, seat postal code | 7/s/IP and 30/s/ASN, organizations with public Sirene data | Observed: unit, establishment match, VAT list. INSEE date, objection to prospecting, legal category, unit dissemination (`statut_diffusion`), establishment state and dissemination (`statut_diffusion_etablissement`), reference SIREN and postal code by schema. |
 | [Brønnøysund](online-business.md#norway) | Organization number → main unit, VAT and business postal code | — Institutional units only | Observed: main unit with business address. Deleted and removed units by schema. |
 | [PRH](online-business.md#finland) | Business ID → status, VAT periods and postal codes | — Trade Register scope | Observed: Business ID status, both address roles, VAT entries. Finnish addresses carried no country. |
@@ -99,7 +100,7 @@ A public operation invokes PSR-18 at most once. A local rejection or cache hit c
 
 A reused connection that closes before the reply can cause cURL to resend even a POST. Symfony’s cURL client can also send a GET up to three times if the connection breaks before the response headers are complete. Count physical requests when planning quotas. For strict budgets, use a dedicated client, disable retry middleware and check the behavior of your exact client, proxy and HTTP version before deployment.
 
-Staying within the limits of a service is your job. Many limits apply to one IP address, so they cover every worker and application behind it. When a service tells you to slow down, wait in a queue or a scheduled job and not in a web request. Follow stricter response headers, and stop when access is refused.
+Staying within the limits of a service is your job. Many limits apply to one IP address, so they cover every worker and application behind it. Only ANAF needs a [gate](online-anaf.md#share-one-budget), which enforces the pause between requests. When a service tells you to slow down, wait in a queue or a scheduled job and not in a web request. Follow stricter response headers, and stop when access is refused.
 
 Credit the source and show the date when you display an answer. A successful reply does not give you the right to republish the data. See [attribution](../../NOTICE.md#online-data-sources).
 
@@ -220,7 +221,7 @@ If a service closes for good, a later release returns `Discontinued` without sen
 * `source` is an untranslated display label. It can vary by operation and change over time. Store your own provider and operation keys alongside it.
 * Some lookup values carry `partial` or `issues`. These describe incomplete or unusable fields within an otherwise usable answer. See the provider guide for the specific names.
 * `observedAt` is the UTC response or decision time, independent of register effective dates. A VIES cache hit preserves the original observation.
-* `httpStatus` can be null for local outcomes and transport failures.
+* `httpStatus` can be null for local outcomes and transport failures. It can also be 404 next to a usable ANAF reply.
 * `retryAfterSeconds` is the longest recognizable delay across separate or combined `Retry-After` fields. It accepts seconds and HTTP dates, also honoring an explicit unit such as `3 seconds`. Overflow saturates at `PHP_INT_MAX`. Unreadable fragments cannot cancel a valid delay. No usable value gives null. Date conversion depends on accurate UTC at receipt. A null delay gives no permission to retry.
 
 A broken injected clock raises a diagnostic exception because the observation cannot be timestamped. Translate application messages from the outcome as appropriate. Escape provider text for your display context and omit unnecessary fields.

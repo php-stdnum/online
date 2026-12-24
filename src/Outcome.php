@@ -45,4 +45,8 @@ enum Outcome: string
     case Redirect = 'redirect';
     /** The reply exceeded a size limit of the client. */
     case TooLarge = 'too_large';
+    /** Your ANAF gate is busy or still in its pause. No request was sent. */
+    case LocalThrottle = 'local_throttle';
+    /** The ANAF gate cannot trust its stored state. An operator must recover it. */
+    case GateFailure = 'gate_failure';
 }

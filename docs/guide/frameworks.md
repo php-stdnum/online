@@ -1,6 +1,6 @@
 # Laravel and Symfony setup
 
-Each client needs a `Stdnum\Online\Transport`. Bind it once and inject the client you need.
+The clients are plain objects. Each one needs a `Stdnum\Online\Transport`, and `AnafClient` also needs a `Gate`. Bind them once and inject the client you need.
 
 ## Laravel
 
@@ -23,6 +23,8 @@ use GuzzleHttp\Client;
 use GuzzleHttp\Psr7\HttpFactory;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\ServiceProvider;
+use Stdnum\Online\Anaf\FileGate;
+use Stdnum\Online\Anaf\Gate;
 use Stdnum\Online\Transport;
 use Stdnum\Online\Vies\ViesClient;
 
@@ -50,6 +52,9 @@ final class RegistryServiceProvider extends ServiceProvider
             cache: $app->make('cache.store'),
             cacheKeySecret: config('services.vies.cache_key'),
         ));
+
+        // ANAF only. Create the file once at deployment with FileGate::initialize().
+        $this->app->singleton(Gate::class, fn (): Gate => new FileGate(config('services.anaf.budget_file')));
     }
 }
 ```
@@ -58,9 +63,10 @@ Add these settings to the array in `config/services.php`.
 
 ```php
 'vies' => ['cache_key' => env('VIES_CACHE_KEY')],
+'anaf' => ['budget_file' => env('ANAF_BUDGET_FILE')],
 ```
 
-Use a long random value for `VIES_CACHE_KEY`. To run VIES without a cache, leave out `cache` and `cacheKeySecret`.
+Initialize the ANAF file once with the application account, outside release directories. Follow the [shared budget and recovery instructions](online-anaf.md#share-one-budget). Use a long random value for `VIES_CACHE_KEY`. Without ANAF, leave out the gate and its setting. To run VIES without a cache, leave out `cache` and `cacheKeySecret`.
 
 You can then inject `ViesClient` into an application service. The caller must handle `Undetermined` and any future case conservatively.
 
@@ -118,6 +124,13 @@ services:
             $transport: '@Stdnum\Online\Transport'
             $cache: '@app.vies_cache'
             $cacheKeySecret: '%env(VIES_CACHE_KEY)%'
+
+    # Required for ANAF only. Create the file once with FileGate::initialize().
+    Stdnum\Online\Anaf\FileGate:
+        arguments: ['%env(ANAF_BUDGET_FILE)%']
+
+    Stdnum\Online\Anaf\AnafClient:
+        arguments: ['@Stdnum\Online\Transport', '@Stdnum\Online\Anaf\FileGate']
 ```
 
 Symfony’s cURL client can repeat a GET even with these settings. Review [retransmissions and provider limits](online-verification.md#configure-an-explicit-client). Keep URL logging, tracing and middleware retries disabled.

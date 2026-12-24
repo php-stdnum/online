@@ -1,0 +1,155 @@
+# Dated Romanian organization checks
+
+**Unreleased.** This client is available in the source tree only.
+
+[ANAF's synchronous services](https://static.anaf.ro/static/10/Anaf/Informatii_R/Servicii_web/servicii_sincron.html) include a [v9 POST contract](https://static.anaf.ro/static/10/Anaf/Informatii_R/Servicii_web/doc_WS_V9.txt) for fiscal registers. Use it directly only for an organization already known to be eligible. A validated `Stdnum\RO\Vat` holds the national CUI. Its digits alone cannot distinguish an organization from a sole trader or establish VAT registration. Never submit CNPs or identifiers of individuals.
+
+[Conditions](#conditions-of-use) · [Shared budget](#share-one-budget) · [Recovery](#recover-after-an-interruption) · [Single lookup](#look-up-one-organization) · [Batches](#schedule-batches)
+
+## Conditions of use
+
+This package contains client code. It holds no ANAF data and relays no requests. Each call goes from your application straight to ANAF, so the operator of that application is the user of the service and decides how to use the answers.
+
+| Document | What it says | What it means here |
+| --- | --- | --- |
+| [Web services page](https://www.anaf.ro/portal/servicii-online/servicii-pentru-terti/servicii-web-api) | The services allow “integrarea cu aplicații și extragerea automată de date electronice”. It links v9. | Calls from application code are the published purpose. |
+| [v9 contract](https://static.anaf.ro/static/10/Anaf/Informatii_R/Servicii_web/doc_WS_V9.txt) | At most 100 CUI values per request and one request per second per client. “Orice tentativa de suprasolicitare a serverului va fi pedepsita conform reglementarilor in vigoare.” | Attempts to overload the server are punished under the rules in force. The document refers to the law and names no amount. The gate below is mandatory. |
+| [General portal terms](https://www.anaf.ro/portal/termeni-conditii-generale) | Information may be used “exclusiv în scop informativ și necomercial”, with its source. Databases are listed among the protected content. Abusive use can be sanctioned under the law. | The terms name neither v9 nor web services. Whether they restrict commercial reuse of v9 answers is unresolved. |
+| [General API terms](https://static.anaf.ro/static/10/Anaf/termeni_conditii_API.pdf) | No logos and no claims such as “aprobat MF sau ANAF”. Access can be suspended. | They cover Ministry of Finance and ANAF APIs in general and do not name v9. Follow them in your application too. |
+
+ANAF has not reviewed or approved this client. The MIT licence covers the code and grants no rights in ANAF data. Settle the unresolved point for your own use before you resell, publish or redistribute answers. [Attribution](../../NOTICE.md#online-data-sources)
+
+## Share one budget
+
+Treat all v9 users of the operational client as one budget across tenants, processes, workers, scheduled jobs and application requests. Consider a common budget across deployments sharing an egress address. ANAF does not define the client in terms of PHP objects or individual identifiers.
+
+For one Unix host, provision one persistent file outside the web root on a local filesystem with reliable exclusive `flock`, `fsync` and a shared monotonic clock. Use an absolute, resolved path inside a private directory (mode 0700) owned by the application account. A symbolic link anywhere in the path is refused, so resolve the directory with `realpath()` first. Create it under the same account that runs the application. Use one persistent host directory shared by all containers on that host. A file in each container or each release directory creates independent budgets. Run this **once at installation**, with `$budgetFile` set by deployment configuration. Omit the optional second argument of `FileGate` in applications. It supplies a clock for tests.
+
+```php
+use Stdnum\Online\Anaf\FileGate;
+
+$created = FileGate::initialize($budgetFile);
+if (!$created) {
+    throw new RuntimeException('Cannot initialize a new ANAF budget.');
+}
+```
+
+Initialization refuses existing files and dangling symbolic links. A failed initialization can leave an empty file. Investigate before retrying. Remove an empty file only if you know it was never used or have completed the recovery procedure below. Keep the directory and its parents under trusted control. These checks do not protect against a process swapping path components during a call. Never initialize on each request, rotate or delete the file, clone a live budget, or use distinct files for different jobs. The file contains a marker, or the time of the last completion and its cooldown with an integrity check. No identifiers are stored.
+
+The gate takes a nonblocking exclusive lock and durably marks the send pending before dispatch. It keeps the lock during the request and starts a full second of cooldown after completion, including failure or timeout. This minimum applies even to a zero delay.
+
+The longest usable `Retry-After` wins, including repeated fields and comma-separated values. For example, `3, 10` requires ten seconds. The client also honors an explicit unit such as `3 seconds` as a precaution. An unrecognized value cannot cancel a valid one. If all values are unreadable or the header is absent, `retryAfterSeconds` is null and the gate enforces its one-second minimum. A null delay never authorizes a retry. Pause scheduled requests if the provider signals throttling without a usable delay.
+
+A delay in seconds needs no time conversion. An HTTP date requires accurate UTC at receipt. A fast clock can shorten that delay, and a slow one can extend it. After conversion, the gate measures the saved duration with the monotonic clock. Later corrections to UTC and worker restarts do not change it.
+
+A busy lock returns `LocalThrottle` with a one-second recheck hint. A known wait returns a rounded-up delay. Neither guarantees admission on the next attempt.
+
+### Stop workers safely
+
+Before a deployment or reload, stop admitting jobs and let active calls finish. Give each HTTP request a finite total timeout. Allow extra time to process the response and save the cooldown.
+
+- For PHP-FPM, allow that whole interval in `process_control_timeout`. If you set `request_terminate_timeout`, allow enough time for the rest of the application request too. A reload during a send can otherwise leave the budget pending.
+- For CLI workers, let a `SIGTERM` handler request shutdown after the current job. Give the supervisor or container enough time before it sends `SIGKILL`.
+- Avoid forking during dispatch. `FileGate` requests close-on-exec where supported. A fork without an exec can still inherit the lock. Other workers receive `LocalThrottle` until the lock is released. Never replace a locked file.
+
+### Coordinate multiple hosts
+
+Different hosts or clock domains need an application implementation of `Gate::dispatch()` with shared, atomic coordination. **Commit the exclusive reservation durably before invoking the callback.** A database transaction held open for the entire call could roll back on a crash and erase the reservation after the request has left.
+
+Invoke the callback synchronously at most once. Keep the reservation exclusive through completion, then persist the longer of one second and the provider delay before returning the original result. A busy gate returns a positive wait in seconds without invoking the callback. A coordination failure returns null. Leave the reservation pending for operator recovery if the callback throws or the final write fails.
+
+Never retry a transaction that sends a request. Do not retain, defer or suspend the callback. A per-process cache or a lock that can expire mid-send is insufficient. Coordinate all applications and direct calls under the same budget.
+
+## Recover after an interruption
+
+| Event | What the gate does | What you do |
+| --- | --- | --- |
+| The host restarts between requests | The monotonic clock starts again from zero. The gate cannot tell how long the host was down, so a clock reset can start the full wait again. Repeated resets can extend it further. With no `Retry-After` that is one second. | Nothing. |
+| A worker or the host stops during a request, or the observation clock fails at receipt | The file keeps its pending marker. A failed observation clock raises a sanitized `RuntimeException` even if the failure is transient. With a working clock, later attempts return `GateFailure` even after a restart. | Follow the steps below. |
+| The gate cannot save the cooldown after a response | `GateFailure` carries the original `observedAt`, `httpStatus` and any usable `retryAfterSeconds`. It withholds the record. | Stop all callers. Keep the status and delay for recovery. Never resend automatically. |
+| The file is missing, corrupt or unsafe | `GateFailure`. | Find the cause, then follow the steps below. |
+| The provider reports an exceptionally long wait | Later calls return `LocalThrottle`. Values beyond the integer range saturate at `PHP_INT_MAX`, effectively closing the budget. | Stop scheduling calls. Keep the budget closed unless the provider confirms a correction. Apply that correction in step 3 below before recovering the file. |
+
+`GateFailure` alone cannot distinguish a pending request from an unsafe file or a coordinator fault. A pending marker never clears itself, because ANAF may have received the request. If storage fails, even restoring the pending marker can fail. Treat a completion error as a reason to stop all callers, regardless of the visible file contents. To recover a local file safely, take these steps.
+
+1. Stop every process and scheduled job using this budget. Confirm no request remains in flight.
+2. Check the configured path, file ownership and permissions. Inspect the file without changing it. A literal `pending` marks an unresolved send. Treat missing or corrupt state as uncertain too.
+3. Check your application's records for the last possible completion and any longer delay. Wait at least a full second from that completion and respect the entire provider delay. If you cannot establish that the wait has elapsed, keep the budget closed.
+4. Only when recovery is safe, remove the unusable file, call `FileGate::initialize()` once and restart the workers.
+
+Do not automate these steps or repeat an uncertain request automatically. With a shared coordinator, stop callers on every host and follow the coordinator's recovery procedure under the same conditions.
+
+## Look up one organization
+
+Use the [transport setup](online-verification.md#configure-an-explicit-client) with PSR-17 request and stream factories. Without a stream factory an eligible lookup or batch returns `ConfigurationError` before taking a slot. An unexpected factory failure during dispatch can still consume a slot. Use a dedicated cURL client with retries and redirects disabled. Ask cURL to open a fresh connection (`CURLOPT_FRESH_CONNECT`) and close it after the transfer (`CURLOPT_FORBID_REUSE`). A stale connection can cause cURL to resend even a POST within a single admission. These settings address connection reuse. Check the entire HTTP stack for other sources of retries.
+
+The examples use synthetic data and fake HTTP only. Supply `$transport` with a simulated reply and `$budgetFile` with the path provisioned above.
+
+```php
+use Stdnum\Online\Anaf\AnafClient;
+use Stdnum\Online\Anaf\FileGate;
+use Stdnum\Online\Outcome;
+use Stdnum\RO\Vat;
+
+$anaf = new AnafClient($transport, new FileGate($budgetFile));
+$result = $anaf->lookup(new Vat('RO11111110'), '2024-02-29', institutional: true);
+if ($result->outcome === Outcome::Found) {
+    $record = $result->value;
+    $dated = [$record->date, $record->vat, $record->cashAccounting,
+        $record->inactive, $record->eInvoice];
+    $reported = [$record->tradeRegister, $record->reportedCaen, $record->issues];
+}
+```
+
+Pass a real calendar date as `YYYY-MM-DD`. The four nullable booleans are national VAT under article 316, VAT on collection, fiscal inactivity and presence in the RO e-Factura register for the requested day. An e-Factura listing does not decide a legal obligation. Cross-border VIES verification is independent. A missing indicator remains unknown. Review `issues` for invalid fields and missing date echoes. It uses ANAF field names (`data`, `scpTVA`, `statusTvaIncasare`, `statusInactivi`, `statusRO_e_Factura`, `nrRegCom` and `cod_CAEN`). A mismatched date invalidates that entry. A single record retains an `unexpectedEntries` warning when the response contains additional rows.
+
+`tradeRegister` holds a locally valid organization `RO\Onrc` if supplied. `reportedCaen` keeps reported digits, including leading zeros in strings. Neither field establishes a dated history, an activity list or a CAEN revision. Both were empty for the two public institutions in the observed batch. An absent number or malformed activity code leaves the fiscal flags available.
+
+The client checks the first letter of the trade register number, ignoring leading whitespace and ASCII case. A second ASCII letter immediately after the first invalidates the prefix.
+
+| Reported number | Effect on an otherwise usable record |
+| --- | --- |
+| J (company) or C (cooperative) | The fiscal flags remain available. A malformed number leaves `tradeRegister` null and adds `nrRegCom` to `issues`. |
+| Missing, null or text with no ASCII word characters | `tradeRegister` is null. Punctuation and some non-ASCII text can pass as empty. |
+| Any other prefix, including F (sole trader, individual undertaking or family undertaking), or digits without a letter | `OutOfScope` |
+| A non-null value of the wrong type | `OutOfScope` |
+
+The v9 schema includes `forma_juridica` and `forma_organizare`. The reviewed extracts provide neither an authoritative value list nor a reliable rule for classifying legal status. A professional practice may lack a trade register number too. Confirm the organization independently before sending any key, including every entry of a batch.
+
+### Read a miss
+
+| Reply | Outcome |
+| --- | --- |
+| The submitted CUI is in `notFound` and nothing else is in the reply | `NotFound`. ANAF returned no entry for it on that date. |
+| The CUI is in `notFound` next to other or unusable entries | `Malformed` for a single lookup. A batch keeps the miss and sets `partial`. |
+| The CUI appears nowhere | `Unknown` |
+| HTTP 404 without the documented reply | `Unavailable`. A proxy or a retired address can answer 404 too. |
+
+One observed HTTP 404 carried an empty `found` list and a nonempty `notFound` list. The exact key could not be confirmed. ANAF does not document a status for this case. The client checks the lists and the submitted keys. `httpStatus` then stays 404 next to a `NotFound` outcome or a `Found` batch.
+
+ANAF’s published example includes `cod` and `message`. The client checks both together and requires `200` and `SUCCESS`. Observed replies contained exactly `found` and `notFound`. In that shape the client requires an exact date echo on each found record. Extra envelope fields or only one status field make this shape unusable.
+
+Observations through 23 December 2026 covered single institutions and a batch of two public institutions with a common date. A further single lookup returned a usable record on 24 December 2026. Larger batches, mixed replies and other errors were tested with simulated data.
+
+## Schedule batches
+
+Reuse the `$anaf` client above in a later job. For a local example, queue a simulated batch reply and wait for the gate to admit a new call.
+
+```php
+use Stdnum\Online\Outcome;
+use Stdnum\RO\Vat;
+
+// Run in a later scheduled job using the same gate.
+$companies = [new Vat('19'), new Vat('4916')];
+$batch = $anaf->batch($companies, '2024-02-29', institutional: true);
+if ($batch->outcome === Outcome::LocalThrottle || $batch->outcome === Outcome::Throttled) {
+    $delay = $batch->retryAfterSeconds;
+}
+foreach ($batch->value?->items ?? [] as $item) {
+    $observation = [$item->cui, $item->outcome, $item->record?->vat];
+}
+```
+
+For a larger import, queue each group from `array_chunk($companies, 100)` separately. Schedule the next job only after the cooldown. The queue must also respect longer upstream delays. The library never sleeps, retries or splits a request. Empty lists, duplicates, non-list keys, more than 100 values, invalid dates and missing institutional confirmation fail locally. Each dispatch passes one JSON list to the injected client, including single checks. Middleware retries would bypass the gate. Reading is capped at 2 MiB. The [JSON limits](online-verification.md#response-integrity) also apply. Allow memory for the response, decoded data and application state. A worker that dies before committing the cooldown leaves the budget pending.
+
+A `Found` batch means a usable envelope. Inspect `partial` and each entry in original input order. The client joins by canonical CUI, checks date echoes and marks duplicate answers `Ambiguous`, conflicting dates `Malformed` and omissions `Unknown`. Only explicit `notFound` membership yields `NotFound`. Unexpected keys make the batch partial. Attribute returned facts to ANAF with the query day and UTC observation time. No raw register, contact, address or account data is needed for display.

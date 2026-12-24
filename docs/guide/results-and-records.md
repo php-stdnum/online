@@ -23,6 +23,8 @@ Every lookup has an `outcome`. A direct check that ends as `Undetermined` gives 
 | `Redirect` | The service answered with a redirect. The library did not follow it. | Look for an update of this package. |
 | `TooLarge` | The reply exceeded the size limit of the client. | Do not repeat the call. |
 | `Discontinued` | The provider closed the service for good. No client in this release returns it. | Stop scheduling calls. |
+| `LocalThrottle` | Your own ANAF gate is busy or still in its pause. | Wait `retryAfterSeconds`. |
+| `GateFailure` | The ANAF gate cannot trust its stored state. | Follow the [recovery steps](online-anaf.md#recover-after-an-interruption). |
 
 ## Direct checks
 
@@ -36,6 +38,8 @@ Read `verdict` and keep `Undetermined` pending. A negative answer applies only t
 
 | Method | `value` | Properties |
 | --- | --- | --- |
+| `AnafClient::lookup()` | `Anaf\Record` | `cui`, `date`, `vat`, `cashAccounting`, `inactive`, `eInvoice`, `tradeRegister`, `reportedCaen`, `issues` |
+| `AnafClient::batch()` | `Anaf\Batch` | `date`, `items`, `partial` |
 | `BrregClient::lookup()` | `Brreg\Entity` | `number`, `vatRegistered`, `vatRegisteredOn`, `deletedOn`, `businessPostalCode`, `partial` |
 | `CompaniesHouseClient::status()` | `CompaniesHouse\CompanyStatus` | `company`, `status` |
 | `CroClient::status()` | `Cro\CompanyStatus` | `company`, `resourceId`, `status`, `statusDate`, `dissolutionDate`, `issues` |
@@ -71,6 +75,7 @@ These are the destinations the clients request. Verify your transport’s proxy 
 | Service | Host | Identifier travels in | `institutional: true` |
 | --- | --- | --- | --- |
 | VIES | `ec.europa.eu` | URL | no |
+| ANAF | `webservicesp.anaf.ro` | POST body, with the date | yes |
 | Recherche d’entreprises | `recherche-entreprises.api.gouv.fr` | URL | yes |
 | Brønnøysund | `data.brreg.no` | URL | yes |
 | PRH | `avoindata.prh.fi` | URL | no |

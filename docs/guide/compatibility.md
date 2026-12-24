@@ -4,7 +4,7 @@ Use 64-bit PHP 8.3–8.6 with ctype, hash and JSON. These clients use PSR-18 1.x
 
 ## Public API
 
-Client constructors and documented operations, their named parameters, result and record properties, enum values and the transport constructor form the supported interface. The package uses the [public API of core](https://github.com/php-stdnum/php-stdnum/blob/main/docs/reference/api.md). Classes under `Internal`, declarations marked `@internal`, transport helpers, generated artifacts and development tools can change without notice.
+Client constructors and documented operations, their named parameters, result and record properties, enum values, the ANAF gate contract and the transport constructor form the supported interface. The optional clock on `FileGate` is for internal tests only and is outside this contract. The package uses the [public API of core](https://github.com/php-stdnum/php-stdnum/blob/main/docs/reference/api.md). Classes under `Internal`, declarations marked `@internal`, transport helpers, generated artifacts and development tools can change without notice.
 
 Client code should consume results and records through their documented properties. Their constructors are outside the compatibility contract and may gain or reorder parameters. Use synthetic HTTP replies to build test data. A record is a projection for one question and can be partial. A list can be empty, and a relationship does not authorize a follow-up call. Keep the provider, operation and time alongside each recorded decision. Treat `source` as a display credit. Use an application key for aggregation. Do not parse exception messages or debug output.
 
@@ -23,7 +23,7 @@ An outage can return `Unavailable`. A retirement notice belongs in the guide and
 | Symptom | Check first |
 | --- | --- |
 | Composer cannot resolve a package | Check published versions, direct core constraints, PHP architecture and PSR interfaces. Run `composer prohibits` for the target version. |
-| No request leaves the application | Inspect subject eligibility, the request and stream factories and optional extensions. |
+| No request leaves the application | Inspect subject eligibility, the institutional declaration, stream factory, optional extensions and any gate failure. |
 | A proxy page or unexpected 404 | Check the provider route and access rules. Preserve the client’s uncertainty. |
 | Transfer fails after a successful status | Inspect size limits, the byte position, compression and stale length headers using synthetic responses. |
 | Repeated throttling | A rate limit was reached. Count every worker and application behind the same address, wait for the longest delay you received and pause the queue until then. |
