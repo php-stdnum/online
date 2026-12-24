@@ -33,6 +33,7 @@ Every lookup has an `outcome`. A direct check that ends as `Undetermined` gives 
 | `ViesClient::verify()` | Is the VAT registration valid for intra-EU trade? |
 | `SwissUidClient::verifyAssignment()` | Was the UID assigned? |
 | `SwissUidClient::verifyVat()` | Is the VAT registration active? |
+| `NppesClient::verifyOrganization()` | Does the directory list this number as an organization? |
 
 Read `verdict` and keep `Undetermined` pending. A negative answer applies only to the question asked. Each result includes `source`, `observedAt`, `httpStatus` and `retryAfterSeconds`. Direct checks also expose `reason`, `fromCache` and the optional VIES `trader`. See [diagnostic output](online-verification.md#record-or-serialize-a-result).
 
@@ -89,3 +90,4 @@ These are the destinations the clients request. Verify your transport’s proxy 
 | Companies House | `data.companieshouse.gov.uk` | URL | no |
 | CRO | `opendata.cro.ie` | URL | no |
 | Swiss UID | `www.uid-wse.admin.ch` | POST body | yes |
+| NPPES | `npiregistry.cms.hhs.gov` | URL | yes |

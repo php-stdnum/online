@@ -62,3 +62,25 @@ Absence from the list says nothing about whether the entity exists. The status c
 An invalid calendar date gives `OutOfScope` locally. A rejected NIP (I) or a date outside the covered range (D) gives `ServiceError`. A disabled service (X), HTTP 404 or a database update (`WL-195` just finished, `WL-196` in progress) gives `Unavailable`. HTTP 429 gives `Throttled`. Wait for the restriction to clear before trying again.
 
 The client does not collect the authority’s transaction receipt or call VIES. The official test service confirmed the reply format. The production route remains unconfirmed.
+
+## US organization directory
+
+```php
+use Stdnum\Online\Nppes\NppesClient;
+use Stdnum\Online\VerificationVerdict;
+use Stdnum\US\Npi;
+
+$result = (new NppesClient($transport))->verifyOrganization(new Npi('1232131239'), institutional: true);
+$message = match ($result->verdict) {
+    VerificationVerdict::Positive => 'Organization listed',
+    VerificationVerdict::Negative => 'No matching organization listing',
+    VerificationVerdict::Undetermined => 'Listing unknown',
+    default => 'Review the response',
+};
+```
+
+[CMS NPPES Read API 2.1](https://npiregistry.cms.hhs.gov/api-page) receives a known organization NPI with the type filter `NPI-2`. The [verdict](online-verification.md#direct-checks) is `Positive` only for the exact number and type. A zero count and an empty result list give `Negative` for this query. An HTTP error, mismatched key or contradictory count gives `Undetermined`. Never use the result object as a boolean. For `Undetermined`, inspect `reason` before deciding what to do next.
+
+Never submit an individual NPI. Responses can contain contact details, so disable HTTP logging and storage. A negative verdict cannot distinguish deactivation from absence or another type. A bare HTTP 404 leaves the verdict undetermined with reason `Unavailable`. A listing in the [daily directory](https://www.cms.gov/medicare/regulations-guidance/administrative-simplification/data-dissemination) does not establish a license, credential or ability to practice. The listing format was observed for one organization.
+
+CMS does not document the format of an error. Check known organizations only occasionally. CMS applies an hourly limit without publishing its size and requires the downloadable file for bulk queries. The client does not paginate or issue bulk queries. Read limit 256 KiB.

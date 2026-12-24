@@ -25,6 +25,7 @@ The last column distinguishes observed replies from simulated examples and docum
 | [Companies House URI](online-registers.md#companies-house-uri) | Company number → recorded status | — Selected prefixes | Observed: status |
 | [CRO](online-registers.md#irish-companies-registration-office) | Company number → snapshot status | — Check current resource UUID | Observed: status. Both dates were absent. |
 | [Swiss UID](online-registers.md#swiss-uid-publicservices) | UID or VAT → assignment or active VAT | 20/min combined, DOM | Observed: a positive verdict from each operation. Negative verdicts by specification. |
+| [NPPES](online-additional.md#us-organization-directory) | NPI → NPI-2 listing | — Occasional organization checks | Observed: one public organization |
 
 ### Run the examples offline
 
@@ -214,7 +215,22 @@ $message = match ($result->outcome) {
 
 ### Direct checks
 
-[VIES](vies.md) answers a specific question about VAT registration. The [VIES example](vies-example.php) handles all three verdicts.
+[VIES](vies.md), [Swiss UID](online-registers.md#swiss-uid-publicservices) and [NPPES](online-additional.md#us-organization-directory) each answer one yes-or-no question. For example, NPPES says whether an organization is listed under a number. This fragment uses the `$transport` from the [offline setup](#run-the-examples-offline).
+
+```php
+use Stdnum\Online\Nppes\NppesClient;
+use Stdnum\Online\VerificationVerdict;
+use Stdnum\US\Npi;
+
+$result = (new NppesClient($transport))->verifyOrganization(new Npi('1232131239'), institutional: true);
+$message = match ($result->verdict) {
+    VerificationVerdict::Positive => 'Organization listed',
+    VerificationVerdict::Negative => 'No organization listed for this query',
+    VerificationVerdict::Undetermined => 'No conclusion',
+    default => 'Review the response',
+};
+```
+
 Never branch on the result object as a boolean. PHP treats even a negative or undetermined result as true. A conclusive verdict has a null `reason`. `Undetermined` carries an `Outcome` that explains why the question remains open. Missing prerequisites, operational failures and contradictory replies all leave the question open. A verified listing or registration cannot establish ownership, legal existence or permission to trade. Treat any unfamiliar enum case as inconclusive.
 
 If a service closes for good, a later release returns `Discontinued` without sending a request. See [When a service closes](compatibility.md#when-a-service-closes).
