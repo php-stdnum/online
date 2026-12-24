@@ -47,6 +47,11 @@ Read `verdict` and keep `Undetermined` pending. A negative answer applies only t
 | `BrregClient::lookup()` | `Brreg\Entity` | `number`, `vatRegistered`, `vatRegisteredOn`, `deletedOn`, `businessPostalCode`, `partial` |
 | `CompaniesHouseClient::status()` | `CompaniesHouse\CompanyStatus` | `company`, `status` |
 | `CroClient::status()` | `Cro\CompanyStatus` | `company`, `resourceId`, `status`, `statusDate`, `dissolutionDate`, `issues` |
+| `CrossrefClient::agency()` | `Crossref\Agency` | `doi`, `id` |
+| `CrossrefClient::work()` | `Crossref\Work` | `doi`, `type`, `serials`, `isbns`, `partial` |
+| `CrossrefClient::journal()` | `Crossref\Journal` | `issn`, `serials`, `partial` |
+| `CrossrefClient::works()` | `Crossref\Works` | `issn`, `works`, `totalCandidates`, `nextCursor`, `partial` |
+| `CrossrefClient::worksByIsbn()` | `Crossref\IsbnWorks` | `isbn`, `works`, `totalCandidates`, `nextCursor`, `partial` |
 | `RechercheClient::entity()` | `France\LegalUnit` | `siren`, `active`, `unitUpdatedAt`, `headquarters`, `retainedSiren`, `prospectingOpposed`, `partial` |
 | `RechercheClient::establishment()` | `France\LegalUnit` | `siren`, `active`, `unitUpdatedAt`, `establishment`, `establishmentActive`, `headquartersPostalCode`, `prospectingOpposed`, `partial` |
 | `RechercheClient::vatNumbers()` | `France\LegalUnit` | `siren`, `active`, `unitUpdatedAt`, `vatNumbers`, `prospectingOpposed`, `partial` |
@@ -96,3 +101,4 @@ These are the destinations the clients request. Verify your transport’s proxy 
 | NPPES | `npiregistry.cms.hhs.gov` | URL | yes |
 | API Géo | `geo.api.gouv.fr` | URL | no |
 | ROR | `api.ror.org` | URL | `byIsni()` only |
+| Crossref | `api.crossref.org` | URL | no |
