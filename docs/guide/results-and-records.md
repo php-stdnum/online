@@ -1,0 +1,39 @@
+# Results and records
+
+## Outcomes
+
+Every lookup has an `outcome`. A direct check that ends as `Undetermined` gives the same names in `reason`.
+
+| Outcome | What happened | What to do |
+| --- | --- | --- |
+| `Found` | The service returned a matching record. | Read `value`. A field can still be false, null or incomplete. |
+| `NotFound` | The service reported no match for this query. | Treat it as the answer of this service only. |
+| `Unknown` | The service answered without settling the question. | Keep the question open. |
+| `Ambiguous` | Several rows matched or contradicted each other. | Check the register yourself. |
+| `Malformed` | The reply broke the documented format or named another identifier. | Discard it. |
+| `OutOfScope` | This client does not cover the input, the confirmation is missing or the record is restricted. | Do not repeat the call. |
+| `ConfigurationError` | A local prerequisite such as a PSR-17 factory is missing. | Fix the setup. |
+| `ServiceError` | The service rejected the request or reported an error of its own. | Check the request before you repeat it. |
+| `AccessDenied` | HTTP 401 or 403, or an explicit access refusal. | Stop and check the access rules. |
+| `Throttled` | The service is limiting requests. | Wait at least `retryAfterSeconds`. If it is null, choose a longer pause. |
+| `Unavailable` | The service was down or its reply could not be read. | Try again later. |
+| `Timeout` | VIES reported a timeout. | Try again later. |
+| `TransportError` | The HTTP client failed before a usable reply arrived. | Check your HTTP client, then try again later. |
+| `Redirect` | The service answered with a redirect. The library did not follow it. | Look for an update of this package. |
+| `TooLarge` | The reply exceeded the size limit of the client. | Do not repeat the call. |
+| `Discontinued` | The provider closed the service for good. No client in this release returns it. | Stop scheduling calls. |
+
+## Direct checks
+
+| Method | Question |
+| --- | --- |
+| `ViesClient::verify()` | Is the VAT registration valid for intra-EU trade? |
+
+Read `verdict` and keep `Undetermined` pending. A negative answer applies only to the question asked. Each result includes `source`, `observedAt`, `httpStatus` and `retryAfterSeconds`. Direct checks also expose `reason`, `fromCache` and the optional VIES `trader`. See [diagnostic output](online-verification.md#record-or-serialize-a-result).
+## What each call sends
+
+These are the destinations the clients request. Verify your transport’s proxy and redirect settings. A URL usually ends up in the access log of the service and of any proxy between you.
+
+| Service | Host | Identifier travels in | `institutional: true` |
+| --- | --- | --- | --- |
+| VIES | `ec.europa.eu` | URL | no |

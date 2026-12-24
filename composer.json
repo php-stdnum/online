@@ -1,0 +1,74 @@
+{
+    "name": "php-stdnum/online",
+    "description": "Check intra-EU VAT registration with VIES through an injected PSR-18 client.",
+    "type": "library",
+    "license": "MIT",
+    "homepage": "https://php-stdnum.org/",
+    "keywords": [
+        "psr-18",
+        "stdnum",
+        "vat",
+        "vat-validation",
+        "vies"
+    ],
+    "support": {
+        "email": "contact@php-stdnum.org",
+        "docs": "https://github.com/php-stdnum/online/tree/main/docs/guide",
+        "issues": "https://github.com/php-stdnum/online/issues",
+        "source": "https://github.com/php-stdnum/online",
+        "security": "https://github.com/php-stdnum/online/security/policy"
+    },
+    "authors": [
+        {
+            "name": "Gabriel Marinescu",
+            "email": "gabriel.marinescu@gmail.com"
+        }
+    ],
+    "require": {
+        "php": "^8.3",
+        "php-64bit": "*",
+        "ext-ctype": "*",
+        "ext-hash": "*",
+        "ext-json": "*",
+        "php-stdnum/php-stdnum": "^0.5.1 || ^0.6",
+        "psr/http-client": "^1.0",
+        "psr/http-factory": "^1.0",
+        "psr/http-message": "^1.1 || ^2.0"
+    },
+    "require-dev": {
+        "laravel/pint": "^1.18",
+        "nikic/php-parser": "^5.0",
+        "nyholm/psr7": "^1.8",
+        "pestphp/pest": "^3.5",
+        "phpstan/phpstan": "^2.0",
+        "psr/simple-cache": "^3.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Stdnum\\Online\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Stdnum\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "sort-packages": true,
+        "process-timeout": 0,
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        }
+    },
+    "suggest": {
+        "guzzlehttp/guzzle": "A PSR-18 client with PSR-17 factories.",
+        "psr/simple-cache": "Enable optional VIES verdict caching with PSR-16 version 3.",
+        "symfony/http-client": "A PSR-18 client, used together with nyholm/psr7."
+    },
+    "scripts": {
+        "test": "pest --parallel --processes=28",
+        "stan": "phpstan analyse",
+        "lint": "pint --test",
+        "boundary": "@php bin/check-boundaries.php"
+    }
+}

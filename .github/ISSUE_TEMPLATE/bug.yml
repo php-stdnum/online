@@ -1,0 +1,21 @@
+name: Report a bug
+description: Reproduce an unexpected result with synthetic data.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For security issues, follow the [security policy](https://github.com/php-stdnum/online/security/policy).
+        Omit identifiers, credentials, URLs, logs and real response bodies.
+  - type: input
+    id: versions
+    attributes:
+      label: PHP, online, core and HTTP client versions
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: How can we reproduce this with a fake HTTP client?
+      description: Include the service, operation, synthetic reply and expected and actual outcomes.
+    validations:
+      required: true

@@ -1,0 +1,10 @@
+/vendor/
+/build/
+/.phpunit.cache/
+/.pest/
+.phpunit.result.cache
+.php-cs-fixer.cache
+composer.lock
+/auth.json
+/.env
+/.env.*

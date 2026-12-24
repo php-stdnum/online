@@ -1,0 +1,9 @@
+# Changelog
+
+Changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- Verify intra-EU VAT registration with an explicit three-way verdict. Migrate from the core v0.5.1 client with optional PSR-16 caching and separate controls for returning and storing trader details.

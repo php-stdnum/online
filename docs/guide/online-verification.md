@@ -1,0 +1,209 @@
+# Transport and results
+
+Validation, detection, conversion and generation never leave your server. To ask a register about a number, choose the client for that service and call it yourself. Send only the public identifier of a known organization or publication, never a personal identifier, a name or customer data. [What each call sends](results-and-records.md#what-each-call-sends) lists the host and where the identifier travels.
+
+## Service directory
+
+Each guide describes the service, its terms, input types and example calls.
+
+A dash in the “Rate limit or condition” column means that we found no published number. Space your calls out even then.
+
+The last column distinguishes observed replies from simulated examples and documented behavior. No live VIES check was made.
+
+| Service and example | Input and observation | Rate limit or condition | Evidence |
+| --- | --- | --- | --- |
+| [VIES](vies.md) | Eligible VAT → intra-EU registration | Authorized purpose, optional cache | Offline checks against simulated replies |
+
+### Run the examples offline
+
+The identifiers in these guides are synthetic. Never send them to a real service. This setup answers every request from memory, so you can run the guide examples without a network. Install the two packages, then put the code at the top of a file next to `vendor/` and paste an example below it.
+
+```sh
+composer require "php-stdnum/online:^0.1" "nyholm/psr7:^1.8"
+```
+
+```php
+<?php
+
+require __DIR__.'/vendor/autoload.php';
+
+use Nyholm\Psr7\Factory\Psr17Factory;
+use Nyholm\Psr7\Response;
+use Psr\Http\Client\ClientInterface;
+use Psr\Http\Message\RequestInterface;
+use Psr\Http\Message\ResponseInterface;
+use Stdnum\Online\Transport;
+
+/** Answers each request with the next prepared reply. Nothing leaves the process. */
+final class FakeHttp implements ClientInterface
+{
+    /** @var list<ResponseInterface> */
+    private array $replies;
+
+    public function __construct(ResponseInterface ...$replies)
+    {
+        $this->replies = array_values($replies);
+    }
+
+    public function sendRequest(#[SensitiveParameter] RequestInterface $request): ResponseInterface
+    {
+        return array_shift($this->replies) ?? new Response(503);
+    }
+}
+
+$factory = new Psr17Factory();
+$transport = new Transport(new FakeHttp(new Response(503)), $factory, $factory);
+```
+
+Here the service is unavailable. A lookup returns `Unavailable` with a null `value`, and a direct check stays `Undetermined`. To see a record, give `FakeHttp` one `Response` for each request.
+
+## Configure an explicit client
+
+Supply a dedicated PSR-18 client without credentials, a PSR-17 request factory and, for POST, a PSR-17 stream factory. The same object may implement both factory interfaces. [VIES](vies.md) offers an optional cache. Clients make no requests during construction.
+
+The following fragment assumes your application already has `$httpClient`, `$requestFactory` and `$streamFactory`. You can also construct them as shown below.
+
+```php
+use Stdnum\Online\Transport;
+
+// Supply a fake HTTP client when trying the examples in these guides.
+$transport = new Transport($httpClient, $requestFactory, $streamFactory);
+```
+
+Configure TLS verification, finite connection and total timeouts, streaming or bounded buffering, no credentials or cookies, **no redirects and no automatic retries**. PSR-18 alone guarantees none of these policies.
+
+| The library guarantees | Your HTTP client decides |
+| --- | --- |
+| At most one call to the injected client per method, only when you call it | Whether that client retries, follows redirects or uses a proxy |
+| At most the documented number of bytes read from the PSR-7 stream, plus one | How much it buffers or decompresses before handing over the stream. Even a small compressed response can require substantial memory if your handler expands it first. |
+| A redirect or transfer error delivered to the library cannot establish a fact | Connection, transfer and total time limits, TLS verification |
+| Redacted library diagnostics and interception of read warnings | What its own logger, profiler, middleware or error handler records about the request |
+
+Turn off wire logging, request tracing and response retention in your HTTP stack. A URL or request body can reveal both the identifier and the date you asked about.
+
+Some clients put the full URL in a warning when a transfer breaks. Symfony HttpClient does so while its body is read. While the library reads a body, it catches `E_WARNING` and `E_USER_WARNING`, treats them as a failed read and does not pass on their text. Every other diagnostic goes to your own error handler, or to PHP if you have none or your handler returns false. Your handler may then see levels that you normally filter out, because PHP does not reveal its filter. If the handler throws, the read fails. The library restores your handler afterwards and leaves `error_reporting()` alone.
+
+Use synchronous streams that leave the error handler alone. A stream that suspends a fiber can expose an unrelated task to the temporary handler. A stream that leaves its own handler installed can prevent a correct restore. Middleware can also emit warnings outside the read, which the library does not see. Keep identifiers and result objects out of logs and dumps.
+
+Provider methods are the public entry points. All methods on `Transport` other than its constructor are internal. Never pass application URLs to its request helpers.
+
+A public operation invokes PSR-18 at most once. A local rejection or cache hit can avoid that call. The HTTP implementation determines how many requests reach the wire. The library never follows pages or tries another service on its own.
+
+A reused connection that closes before the reply can cause cURL to resend even a POST. Symfony’s cURL client can also send a GET up to three times if the connection breaks before the response headers are complete. Count physical requests when planning quotas. For strict budgets, use a dedicated client, disable retry middleware and check the behavior of your exact client, proxy and HTTP version before deployment.
+
+Staying within the limits of a service is your job. Many limits apply to one IP address, so they cover every worker and application behind it. When a service tells you to slow down, wait in a queue or a scheduled job and not in a web request. Follow stricter response headers, and stop when access is refused.
+
+Credit the source and show the date when you display an answer. A successful reply does not give you the right to republish the data. See [attribution](../../NOTICE.md#online-data-sources).
+
+### Configure an application transport
+
+The examples below only construct objects and assume that your application has loaded Composer’s autoloader. If the application already has Guzzle or Symfony HttpClient, leave that package out of the command. For container bindings, see [Laravel and Symfony setup](frameworks.md).
+
+Both examples require `ext-curl` for the connection options. Without it, automatic handler selection can fall back to PHP streams. A broken transfer may then look complete, a total deadline may be exceeded or the handler may allocate memory based on the announced length. With cURL, `CURLOPT_FRESH_CONNECT` requests a new connection for this transfer. `CURLOPT_FORBID_REUSE` closes the connection afterwards. Neither option rules out every retransmission.
+
+#### Guzzle
+
+```sh
+composer require "php-stdnum/online:^0.1" "ext-curl:*" "guzzlehttp/guzzle:^7.10 || ^8.0" "guzzlehttp/psr7:^2.8 || ^3.0"
+```
+
+```php
+$factory = new GuzzleHttp\Psr7\HttpFactory();
+$http = new GuzzleHttp\Client([
+    'verify' => true,
+    'connect_timeout' => 2.0,
+    'timeout' => 5.0,
+    'read_timeout' => 2.0,
+    'allow_redirects' => false,
+    'cookies' => false,
+    'http_errors' => false,
+    'decode_content' => false,
+    'curl' => [CURLOPT_FRESH_CONNECT => true, CURLOPT_FORBID_REUSE => true],
+]);
+$transport = new Stdnum\Online\Transport($http, $factory, $factory);
+```
+
+Check [handler support for timeouts](https://docs.guzzlephp.org/en/stable/request-options.html) in the deployed stack. Use a cURL handler for connection deadlines. Read timeouts apply to streamed reads only. Enforce a maximum transfer size in the handler or a bounded sink before enabling traffic. The configuration above sets deadlines but does not cap buffering. `decode_content` is false because these requests ask for no compression. If you enable transparent decompression, bound the decoded size too. Do not add retry, redirect, tracking or credential middleware. Confirm institutional scope outside the library even on routes without an explicit confirmation argument.
+
+#### Symfony HttpClient
+
+Use a dedicated PSR-18 adapter with the PSR-17 factory for requests and streams.
+
+```sh
+composer require "php-stdnum/online:^0.1" "ext-curl:*" "symfony/http-client:^7.4 || ^8.0" "nyholm/psr7:^1.8"
+```
+
+```php
+$factory = new Nyholm\Psr7\Factory\Psr17Factory();
+$client = Symfony\Component\HttpClient\HttpClient::create([
+    'timeout' => 2.0,
+    'max_duration' => 5.0,
+    'max_redirects' => 0,
+    'extra' => ['curl' => [CURLOPT_FRESH_CONNECT => true, CURLOPT_FORBID_REUSE => true]],
+]);
+$http = new Symfony\Component\HttpClient\Psr18Client($client, $factory, $factory);
+$transport = new Stdnum\Online\Transport($http, $factory, $factory);
+```
+
+Here `timeout` limits inactivity and `max_duration` limits the whole request. Keep `max_redirects` at zero. With automatic redirects, the underlying client can send an identifier or a contact header to another URL before the library sees the response. Leave TLS verification enabled. Set transfer and memory limits appropriate to the handler and the application.
+
+### Response integrity
+
+The library checks the integrity signals exposed by the HTTP implementation. Each guide names the size limit of its client.
+
+| What arrives | Outcome |
+| --- | --- |
+| A body over the size limit | `TooLarge` |
+| A `Content-Length` that does not match, a body that is still compressed, or a read that stalls | `Unavailable` |
+| JSON with more than 100,000 objects and arrays, 80,000 members or 200,000 commas | `TooLarge` |
+| JSON that repeats a member name within one object | `Malformed` |
+| HTTP 3xx | `Redirect` |
+| HTTP 401 or 403 | `AccessDenied` |
+| HTTP 429 | `Throttled`, whatever the body says |
+| HTTP 404, 408 or 5xx | `Unavailable` |
+| Any other unexpected status | `ServiceError` |
+| An exception during dispatch or while reading a successful response | `TransportError` |
+
+When an error body cannot be read, the generic HTTP classification still applies. Documented error bodies are inspected up to 8 KiB.
+
+Every request asks for an uncompressed reply (`Accept-Encoding: identity`). If your HTTP client decodes a compressed reply anyway, it must also remove `Content-Encoding` and correct `Content-Length`. The library does not decompress. It rewinds a seekable stream and refuses any other stream that is not at its start. It cannot notice a transfer that was cut short if your HTTP client reports a normal end and no length.
+
+Decoded JSON can take much more memory than the raw body. Allow space for the HTTP client’s buffers and the decoded record. The library leaves `memory_limit` unchanged.
+
+## Read a result
+
+A lookup returns a record or a list. A direct check returns a [VerificationResult](#direct-checks) with the answer to one question.
+
+### Direct checks
+
+[VIES](vies.md) answers a specific question about VAT registration. The [VIES example](vies-example.php) handles all three verdicts.
+Never branch on the result object as a boolean. PHP treats even a negative or undetermined result as true. A conclusive verdict has a null `reason`. `Undetermined` carries an `Outcome` that explains why the question remains open. Missing prerequisites, operational failures and contradictory replies all leave the question open. A verified listing or registration cannot establish ownership, legal existence or permission to trade. Treat any unfamiliar enum case as inconclusive.
+
+If a service closes for good, a later release returns `Discontinued` without sending a request. See [When a service closes](compatibility.md#when-a-service-closes).
+
+### Metadata and diagnostics
+
+* `source` is an untranslated display label. It can vary by operation and change over time. Store your own provider and operation keys alongside it.
+* `observedAt` is the UTC response or decision time, independent of register effective dates. A VIES cache hit preserves the original observation.
+* `httpStatus` can be null for local outcomes and transport failures.
+* `retryAfterSeconds` is the longest recognizable delay across separate or combined `Retry-After` fields. It accepts seconds and HTTP dates, also honoring an explicit unit such as `3 seconds`. Overflow saturates at `PHP_INT_MAX`. Unreadable fragments cannot cancel a valid delay. No usable value gives null. Date conversion depends on accurate UTC at receipt. A null delay gives no permission to retry.
+
+A broken injected clock raises a diagnostic exception because the observation cannot be timestamped. Translate application messages from the outcome as appropriate. Escape provider text for your display context and omit unnecessary fields.
+
+### Record or serialize a result
+
+`json_encode($result, JSON_THROW_ON_ERROR)` gives operational metadata without a lookup value, subject or trader details. A lookup serializes its outcome.
+
+```json
+{"source":"Example","observedAt":"2026-06-15T12:00:00Z","outcome":"found","httpStatus":200,"retryAfterSeconds":null}
+```
+
+A direct check serializes its verdict, reason and cache indicator.
+
+```json
+{"source":"European Commission VIES","observedAt":"2026-06-15T12:00:00Z","verdict":"undetermined","reason":"unavailable","httpStatus":503,"retryAfterSeconds":null,"fromCache":false}
+```
+
+The string enum values are suitable for storage. New cases may appear in later releases. Use a conservative default branch. The result constructors reject inconsistent combinations. Use synthetic HTTP replies in tests. Result and record constructors can change as new fields are added.
+
+Native `var_dump()` and `print_r()` use `__debugInfo()`. Other tools, including Symfony VarDumper, can read private properties directly. Treat `dump()`, `dd()`, `var_export()` and serialization as possible disclosures. Encoding the VIES trader object separately exports its name and address. Select individual fields deliberately. Encoding a lookup value separately can expose its public properties, including identifiers. Keep arguments, raw DTOs, stack traces and HTTP exceptions out of logs. Diagnostic JSON and redacted debug output cannot protect application logging, deliberate inspection, PHP serialization or independent tracing by middleware.

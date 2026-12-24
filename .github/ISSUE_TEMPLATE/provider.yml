@@ -1,0 +1,16 @@
+name: Report a provider change
+description: Document a change in a public specification, quota or lifecycle.
+body:
+  - type: input
+    id: service
+    attributes:
+      label: Service and affected operation
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Official documentation and effective date
+      description: Link to public documentation. Omit real identifiers, query URLs and private data.
+    validations:
+      required: true
