@@ -20,3 +20,30 @@ This negotiates JSON with the free [Companies House URI product](https://www.gov
 The [Companies House URI Customer Guide](https://assets.publishing.service.gov.uk/media/5d08c0f340f0b6094a379078/uniformResourceIdentifiersCustomerGuide.pdf) describes the number, status, HTTP errors and prefix coverage on pages 3–9. The client accepts all-digit company numbers and the status-capable prefixes on page 7. Other prefixes, including the name-and-number-only list on page 8, produce `OutOfScope` before dispatch. There is no REST key or fallback. The URI guide gives no numeric quota. Pace individual lookups across your workers and respect throttling.
 
 Credit Companies House and include `$result->observedAt` when displaying the status. Review [re-use and third-party rights](https://www.gov.uk/government/publications/companies-house-accreditation-to-information-fair-traders-scheme/public-task-copyright-and-crown-copyright) before publishing. Avoid any suggestion of official endorsement. The projection omits names, addresses and filings.
+
+## Irish Companies Registration Office
+
+```php
+use Stdnum\IE\CroCompanyNumber;
+use Stdnum\Online\Cro\CroClient;
+
+$cro = new CroClient($transport);
+$result = $cro->status(new CroCompanyNumber('765432'));
+$record = $result->value;
+if ($record !== null) {
+    $status = $record->status;
+    $issues = $record->issues;
+    $dates = [$record->statusDate, $record->dissolutionDate];
+    $credit = CroClient::ATTRIBUTION . ' Retrieved ' . $result->observedAt->format(DATE_ATOM);
+}
+```
+
+The [Company Records dataset](https://opendata.cro.ie/dataset/companies) is a daily snapshot including historical entries. The client selects four fields using a numeric company-number filter. It declines padded input such as `0765432` because that filter loses leading zeros. This gives `OutOfScope` and leaves the offline number unchanged. A malformed resource UUID gives `ConfigurationError` before dispatch. The client sends lowercase UUIDs. If the register echoes the UUID, it must match regardless of letter case.
+
+An optional `filters` echo must describe just the requested `company_num`, as a number or its exact decimal spelling. An unexpected filter gives `Malformed` even for an empty list. Without an echo, a miss depends on the service and intermediaries honoring the original query. Two rows are enough to detect ambiguity. A successful response with no rows gives `NotFound`. More than one match gives `Ambiguous`. HTTP 404 indicates that the resource or endpoint is unavailable.
+
+The status has its padding removed. Optional dates retain the reported calendar day (`YYYY-MM-DD`), independent of the observation time. A null value can indicate an absent field. Inspect `$record->issues` for the names of malformed non-null fields. An empty list means no such problem was detected. It gives no guarantee that all fields were present. There is no address, Eircode or VAT inference.
+
+Use the [resource data dictionary](https://opendata.cro.ie/dataset/companies/resource/3fef41bc-b8f4-4b10-8434-ce51c29b1bba) to check field names, resource ID and last update. Monitor the dataset page for changes. When the publisher rotates the resource, confirm the new active Company Records schema and license, then pass the new UUID as `resourceId` to the constructor. The client keeps the CKAN destination fixed and performs no discovery or bulk download. The dataset page gives no numeric request limit. Coordinate a conservative request rate and observe any backoff.
+
+Include `CroClient::ATTRIBUTION` in your application and identify any further changes. It credits the Companies Registration Office and links both the source and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Keep applicable notices when sharing, avoid extra restrictions and check third-party rights. These data have their own license, separate from the MIT license of this package.

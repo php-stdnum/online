@@ -20,6 +20,7 @@ The last column distinguishes observed replies from simulated examples and docum
 | [PRH](online-business.md#finland) | Business ID → status, VAT periods and postal codes | — Trade Register scope | Observed: Business ID status, both address roles, VAT entries. Finnish addresses carried no country. |
 | [KRS](online-business.md#poland) | KRS → extract, possible NIP on P | — Select entrepreneurs (P) or associations (S) | Observed: P and S extracts, NIP, state date and generation time |
 | [Companies House URI](online-registers.md#companies-house-uri) | Company number → recorded status | — Selected prefixes | Observed: status |
+| [CRO](online-registers.md#irish-companies-registration-office) | Company number → snapshot status | — Check current resource UUID | Observed: status. Both dates were absent. |
 
 ### Run the examples offline
 
