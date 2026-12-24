@@ -74,6 +74,7 @@ jobs:
           composer test -- --log-junit="$RUNNER_TEMP/suite.xml" 2>&1 | tee "$RUNNER_TEMP/pest.log"
           php bin/check-junit.php "$RUNNER_TEMP/suite.xml" "$RUNNER_TEMP/pest.log"
           php docs/guide/vies-example.php
+          php docs/guide/online-examples.php
       - name: Check distribution and production autoloading
         env:
           CORE: ${{ matrix.core }}
@@ -97,6 +98,7 @@ jobs:
             if (!$file || $file !== $class->getFileName() || !str_starts_with($version, $prefix)) exit(1);
           '
           php vies-example.php
+          php online-examples.php
 
   licensing:
     runs-on: ubuntu-latest

@@ -2,15 +2,24 @@
 
 Validation, detection, conversion and generation never leave your server. To ask a register about a number, choose the client for that service and call it yourself. Send only the public identifier of a known organization or publication, never a personal identifier, a name or customer data. [What each call sends](results-and-records.md#what-each-call-sends) lists the host and where the identifier travels.
 
-Some methods take `institutional: true`. Pass it only when you have confirmed that the subject is an organization and not a private person or a sole trader. The library cannot check that and does not store your answer. With `false` it sends nothing and returns `OutOfScope`.
+Twelve methods also take `institutional: true`. Pass it only when you have confirmed that the subject is an organization and not a private person or a sole trader. The library cannot check that and does not store your answer. With `false` it sends nothing and returns `OutOfScope`.
+
+| Question | Guide |
+| --- | --- |
+| Is the supplier registered for EU cross-border VAT? | [VIES](vies.md) |
+| What did Romania's fiscal registers report on a given day? | [ANAF v9 and shared admission control](online-anaf.md) |
+| What does the register hold on a French, Norwegian, Finnish or Polish organization? | [France, Norway, Finland and KRS](online-business.md) |
+| What is the status of a British or Irish company? Is a Swiss UID assigned, or a Swiss VAT registration active? | [Companies House, CRO and Swiss UID](online-registers.md) |
+| What is recorded about a research organization, a DOI, a journal or a book? | [ROR, Crossref, DataCite and DOI Foundation](online-scholarly.md) |
+| What do Czech, Polish, US and French directories list for a number or postal code? | [ARES, Polish VAT status, NPPES and French communes](online-additional.md) |
 
 ## Service directory
 
-Each guide describes the service, its terms, input types and example calls.
+The package covers 17 services with 26 methods. Each guide gives the terms of a service, the input type and an example. To start from a question instead, use the [operation catalog](operations.md).
 
 A dash in the “Rate limit or condition” column means that we found no published number. Space your calls out even then.
 
-The last column distinguishes observed replies from simulated examples and documented behavior. No live VIES check was made.
+The last column separates what a real reply showed from what we know only from documentation or simulated data. The real requests were made from 20 to 24 December 2026 for public organizations, official examples and published works. KAS was checked on its official test service only, and VIES with simulated replies only. A reply on one day says nothing about the service today.
 
 | Service and example | Input and observation | Rate limit or condition | Evidence |
 | --- | --- | --- | --- |
@@ -74,6 +83,8 @@ $transport = new Transport(new FakeHttp(new Response(503)), $factory, $factory);
 ```
 
 Here the service is unavailable. A lookup returns `Unavailable` with a null `value`, and a direct check stays `Undetermined`. To see a record, give `FakeHttp` one `Response` for each request.
+
+The [example program](online-examples.php) does that for the 16 services other than VIES and prints the values it reads. Copy it next to `vendor/`, enable `ext-dom` for Swiss UID and run `php online-examples.php`. In a checkout of this repository, run `php docs/guide/online-examples.php` after `composer install`.
 
 ## Configure an explicit client
 

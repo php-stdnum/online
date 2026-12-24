@@ -14,6 +14,7 @@ composer stan
 composer lint
 composer boundary
 php docs/guide/vies-example.php
+php docs/guide/online-examples.php
 reuse lint
 ```
 

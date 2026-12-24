@@ -1,6 +1,6 @@
 # php-stdnum/online
 
-Check validated identifiers against VIES and other public registers from PHP. You pass a validated [php-stdnum](https://github.com/php-stdnum/php-stdnum) object to the client for one service. Nothing is sent until you call a method, and your application supplies the HTTP client.
+Check identifiers against 17 public services from PHP, including VIES, ANAF, Companies House, Crossref and ROR. You pass a validated [php-stdnum](https://github.com/php-stdnum/php-stdnum) object to the client for one service. Nothing is sent until you call a method, and your application supplies the HTTP client.
 
 **Unreleased.** The installation commands below describe the packages after publication. For a local checkout, see [Contributing](https://github.com/php-stdnum/online/blob/main/CONTRIBUTING.md).
 
@@ -105,6 +105,21 @@ echo match ($result->verdict) {
 }, PHP_EOL;
 ```
 
-See the [service directory](https://github.com/php-stdnum/online/blob/main/docs/guide/online-verification.md#service-directory) for examples and usage limits.
+The same `$transport` works for the client of every other service. ANAF also needs a [shared gate](https://github.com/php-stdnum/online/blob/main/docs/guide/online-anaf.md#share-one-budget).
+
+## Choose a service
+
+| You have | Services |
+| --- | --- |
+| An EU VAT number | [VIES](https://github.com/php-stdnum/online/blob/main/docs/guide/vies.md) |
+| A Romanian CUI | [ANAF](https://github.com/php-stdnum/online/blob/main/docs/guide/online-anaf.md) |
+| A company number in France, Norway, Finland or Poland | [Recherche d’entreprises, Brønnøysund, PRH, KRS](https://github.com/php-stdnum/online/blob/main/docs/guide/online-business.md) |
+| A company number in the UK or Ireland, or a Swiss UID | [Companies House, CRO, Swiss UID](https://github.com/php-stdnum/online/blob/main/docs/guide/online-registers.md) |
+| A Czech IČO, a Polish NIP, a US NPI or a French postal code | [ARES, KAS, NPPES, API Géo](https://github.com/php-stdnum/online/blob/main/docs/guide/online-additional.md) |
+| A ROR ID, ISNI, DOI, ISSN or ISBN | [ROR, Crossref, DataCite, DOI Foundation](https://github.com/php-stdnum/online/blob/main/docs/guide/online-scholarly.md) |
+
+[Compare all 17 services](https://github.com/php-stdnum/online/blob/main/docs/guide/online-verification.md#service-directory), [start from a question](https://github.com/php-stdnum/online/blob/main/docs/guide/operations.md) or run the [offline examples](https://github.com/php-stdnum/online/blob/main/docs/guide/online-examples.php). [Moving from the VIES client of core 0.5.1](https://github.com/php-stdnum/online/blob/main/docs/guide/vies.md#migrate-from-core-v051) takes one extra step.
+
+Read the terms and limits of a service before you use it. Each guide links to them. Some methods take `institutional: true`, which states that you have checked that the subject is an organization and not a private person. Never send generated identifiers to a real service. A positive answer does not prove who your customer is and does not approve a transaction.
 
 [API and compatibility](https://github.com/php-stdnum/online/blob/main/docs/guide/compatibility.md) · [Security](https://github.com/php-stdnum/online/blob/main/SECURITY.md) · [Provider attribution](https://github.com/php-stdnum/online/blob/main/NOTICE.md) · [Contributing](https://github.com/php-stdnum/online/blob/main/CONTRIBUTING.md) · [Changes](https://github.com/php-stdnum/online/blob/main/CHANGELOG.md) · [MIT license](https://github.com/php-stdnum/online/blob/main/LICENSE)
