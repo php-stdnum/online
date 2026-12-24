@@ -49,10 +49,11 @@ Read `verdict` and keep `Undetermined` pending. A negative answer applies only t
 | `RechercheClient::entity()` | `France\LegalUnit` | `siren`, `active`, `unitUpdatedAt`, `headquarters`, `retainedSiren`, `prospectingOpposed`, `partial` |
 | `RechercheClient::establishment()` | `France\LegalUnit` | `siren`, `active`, `unitUpdatedAt`, `establishment`, `establishmentActive`, `headquartersPostalCode`, `prospectingOpposed`, `partial` |
 | `RechercheClient::vatNumbers()` | `France\LegalUnit` | `siren`, `active`, `unitUpdatedAt`, `vatNumbers`, `prospectingOpposed`, `partial` |
+| `KasClient::status()` | `Kas\Registration` | `nip`, `date`, `status` |
 | `KrsClient::lookup()` | `Krs\Extract` | `krs`, `register`, `asOf`, `generatedAt`, `nip`, `partial` |
 | `PrhClient::lookup()` | `Prh\Company` | `businessId`, `businessStatus`, `tradeRegisterStatus`, `lastModified`, `vatEntries`, `streetPostalCode`, `mailingPostalCode`, `partial` |
 
-A French VAT list that was requested and explicitly empty is distinct from an unrequested list.
+KAS returns `NotFound` for code B on the requested date. Code N describes a record without registration and still returns `Found`. A French VAT list that was requested and explicitly empty is distinct from an unrequested list.
 
 ## Finnish VAT entries
 
@@ -83,6 +84,7 @@ These are the destinations the clients request. Verify your transport’s proxy 
 | Brønnøysund | `data.brreg.no` | URL | yes |
 | PRH | `avoindata.prh.fi` | URL | no |
 | KRS | `api-krs.ms.gov.pl` | URL | no |
+| KAS | `wykazpodatnikowvat.mf.gov.pl` | URL, with the date | yes |
 | ARES | `ares.gov.cz` | URL | yes |
 | Companies House | `data.companieshouse.gov.uk` | URL | no |
 | CRO | `opendata.cro.ie` | URL | no |

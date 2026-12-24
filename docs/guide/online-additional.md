@@ -30,3 +30,35 @@ The [address contract](https://mf.gov.cz/assets/attachments/2023-08-01_ARES-Tech
 The client returns `OutOfScope` for specific codes in the [Czech list of legal forms](https://apl2.czso.cz/iSMS/cisdet.jsp?kodcis=56): 101 to 108, 424 and 425, including forms closed between 2009 and 2013. It applies codes 100, 424 and 425 of the separate [Register of Persons list](https://apl2.czso.cz/iSMS/cisdet.jsp?kodcis=149) in the same way. Form 000 means not determined yet. A missing, malformed or undetermined main form leaves the record partial without a postal code or DIČ. A three-digit code outside the exclusions can pass even if unlisted. This filter cannot establish institutional scope on its own.
 
 Limit all consumers to 500 calls per minute per user. Serialize requests, avoid repeated or incorrect queries and never enumerate or spread traffic over IP addresses to evade limits. Read limit 256 KiB.
+
+## Polish national VAT status
+
+```php
+use Stdnum\Online\Kas\KasClient;
+use Stdnum\Online\Outcome;
+use Stdnum\PL\Vat;
+
+$result = (new KasClient($transport))->status(new Vat('1234563218'), '2024-02-29', institutional: true);
+$registration = match ($result->outcome) {
+    Outcome::Found => $result->value->status->name,
+    Outcome::NotFound => 'No entry for this NIP on this date',
+    default => 'Status unknown',
+};
+```
+
+[API WL2](https://www.gov.pl/web/kas/api-wykazu-podatnikow-vat) checks one NIP at one explicit calendar date. The service covers the current year and the five years before it. It counts **50,000 requests per day for each IP address** and can block access until midnight when the limit is reached. Spread calls over time and across every application behind that address. The authority logs the queries. Read limit 32 KiB. No bank account or representative lookup is involved.
+
+The client checks the NIP and the date in the reply before accepting a result. Read the outcome first. Only a `Found` result has a record.
+
+| WL2 code | Outcome | Meaning for the requested date |
+| --- | --- | --- |
+| B | `NotFound` | No entry for this NIP on the queried VAT list |
+| N | `Found` | Listed as `VatStatus::Unregistered` |
+| C | `Found` | Listed as `VatStatus::Active` |
+| Z | `Found` | Listed as `VatStatus::Exempt` |
+
+Absence from the list says nothing about whether the entity exists. The status code determines the answer. WL2 makes the text label optional and specifies no label for B. A conflicting label, an unknown code or a conflicting identifier gives `Malformed`.
+
+An invalid calendar date gives `OutOfScope` locally. A rejected NIP (I) or a date outside the covered range (D) gives `ServiceError`. A disabled service (X), HTTP 404 or a database update (`WL-195` just finished, `WL-196` in progress) gives `Unavailable`. HTTP 429 gives `Throttled`. Wait for the restriction to clear before trying again.
+
+The client does not collect the authority’s transaction receipt or call VIES. The official test service confirmed the reply format. The production route remains unconfirmed.
