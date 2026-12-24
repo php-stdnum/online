@@ -11,7 +11,10 @@ use Nyholm\Psr7\Stream;
 use Psr\Http\Message\StreamInterface;
 use Stdnum\NO\Organisasjonsnummer;
 use Stdnum\Online\Brreg\BrregClient;
+use Stdnum\Online\Krs\KrsClient;
+use Stdnum\Online\Krs\Register;
 use Stdnum\Online\Outcome;
+use Stdnum\PL\Krs;
 use Stdnum\Tests\Online\FailingStream;
 use Stdnum\Tests\Online\FakeHttp;
 
@@ -143,3 +146,27 @@ it('uses bytes instead of characters when checking a decoded representation', fu
     $result = $http->transport()->json('Example', 'https://example.invalid/', fn ($row) => $row, 10);
     expect($result->outcome)->toBe($expected);
 })->with([['9', Outcome::Unavailable], ['10', Outcome::Found]]);
+
+it('retains the HTTP failure and delay when an error page cannot be read', function (int $status, Outcome $expected) {
+    $warning = new class () extends FailingStream {
+        public function read(mixed $length): string
+        {
+            trigger_error('PRIVATE', E_USER_WARNING);
+
+            return '';
+        }
+    };
+    $response = new Response($status, ['Retry-After' => '45'], $warning);
+    $http = new FakeHttp($response);
+    $krs = (new KrsClient($http->transport()))->lookup(new Krs('0000001234'), Register::Entrepreneurs);
+    expect($krs->outcome)->toBe($expected)
+        ->and($krs->httpStatus)->toBe($status)
+        ->and($krs->retryAfterSeconds)->toBe(45)
+        ->and($krs->value)->toBeNull();
+})->with([
+    [400, Outcome::ServiceError],
+    [404, Outcome::Unavailable],
+    [410, Outcome::ServiceError],
+    [429, Outcome::Throttled],
+    [503, Outcome::Unavailable],
+]);

@@ -40,6 +40,7 @@ Read `verdict` and keep `Undetermined` pending. A negative answer applies only t
 | `RechercheClient::entity()` | `France\LegalUnit` | `siren`, `active`, `unitUpdatedAt`, `headquarters`, `retainedSiren`, `prospectingOpposed`, `partial` |
 | `RechercheClient::establishment()` | `France\LegalUnit` | `siren`, `active`, `unitUpdatedAt`, `establishment`, `establishmentActive`, `headquartersPostalCode`, `prospectingOpposed`, `partial` |
 | `RechercheClient::vatNumbers()` | `France\LegalUnit` | `siren`, `active`, `unitUpdatedAt`, `vatNumbers`, `prospectingOpposed`, `partial` |
+| `KrsClient::lookup()` | `Krs\Extract` | `krs`, `register`, `asOf`, `generatedAt`, `nip`, `partial` |
 | `PrhClient::lookup()` | `Prh\Company` | `businessId`, `businessStatus`, `tradeRegisterStatus`, `lastModified`, `vatEntries`, `streetPostalCode`, `mailingPostalCode`, `partial` |
 
 A French VAT list that was requested and explicitly empty is distinct from an unrequested list.
@@ -71,3 +72,4 @@ These are the destinations the clients request. Verify your transport’s proxy 
 | Recherche d’entreprises | `recherche-entreprises.api.gouv.fr` | URL | yes |
 | Brønnøysund | `data.brreg.no` | URL | yes |
 | PRH | `avoindata.prh.fi` | URL | no |
+| KRS | `api-krs.ms.gov.pl` | URL | no |

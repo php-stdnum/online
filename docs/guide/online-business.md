@@ -1,4 +1,4 @@
-# Institutional records in France, Norway and Finland
+# Institutional records in France, Norway, Finland and Poland
 
 **Unreleased.** These clients are available in the source tree only.
 
@@ -13,8 +13,9 @@ Each method calls the PSR-18 client at most once for a GET. The underlying HTTP 
 | RechercheClient | 512 KiB | An exact search with zero results | HTTP 404 is `Unavailable`. A matched unit without the requested establishment is `Unknown`. |
 | BrregClient | 256 KiB | HTTP 404 without content, as [documented](https://data.brreg.no/enhetsregisteret/api/dokumentasjon/no/index.html) for this main unit | HTTP 410 for the same number is `Removed`. A 404 page with content is `Unavailable`. An intermediary returning the same complete, empty 404 as the register is indistinguishable from a genuine miss. |
 | PrhClient | 512 KiB | Zero results for this Business ID in the covered companies | HTTP 404 is `Unavailable`. |
+| KrsClient | 1,500,000 bytes | None. The ministry documents no reply that identifies a miss | A readable 404 gives `Unknown`, even over the inspection limit. A failed read gives `Unavailable`. |
 
-Limits apply to the response stream. The reader can consume one extra byte to detect overflow. Multiple candidates yield `Ambiguous`. A conflicting key yields `Malformed`. A record matching a specific exclusion yields `OutOfScope` without any of its data. Check the organization independently before sending its identifier. Pace calls across your workers and respect `retryAfterSeconds`. Avoid bursts and repeated queries. Keep request URLs and response data out of traces, logs and storage.
+Limits apply to the response stream. The reader can consume one extra byte to detect overflow. Multiple candidates yield `Ambiguous`. A conflicting key yields `Malformed`. A record matching a specific exclusion yields `OutOfScope` without any of its data. Check the organization independently before sending its identifier. Pace calls across your workers and respect `retryAfterSeconds`. No numeric request ceiling was confirmed for the Norwegian, Finnish or Polish routes below. Avoid bursts and repeated queries. Keep request URLs and response data out of traces, logs and storage.
 
 ## France
 
@@ -129,3 +130,26 @@ The [PRH v3 Address schema](https://avoindata.prh.fi/opendata-ytj-api/v3/schema?
 The schema makes `country` optional. For an omitted, null or empty country the client requires at least one three-digit municipality code in the post offices. All non-null codes must have that form and agree. This checks consistency only. It cannot verify municipality membership or establish the country.
 
 Credit PRH and link the original data and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Mention that these are selected fields and identify any other changes. Retain applicable notices. Avoid PRH or YTJ logos and presentation suggesting an official service.
+
+## Poland
+
+```php
+use Stdnum\Online\Krs\KrsClient;
+use Stdnum\Online\Krs\Register;
+use Stdnum\PL\Krs;
+
+$poland = new KrsClient($transport);
+$extract = $poland->lookup(new Krs('0000001234'), Register::Entrepreneurs);
+// Separate association query, without a NIP projection.
+$association = $poland->lookup(new Krs('0000001235'), Register::Associations);
+$asOf = $extract->value?->asOf;
+$nationalNip = $extract->value?->nip;
+$generatedAt = $extract->value?->generatedAt;
+$retrievedAt = $extract->observedAt;
+```
+
+Select `Register::Entrepreneurs` for P or `Register::Associations` for S in the [KRS current extract API](https://prs.ms.gov.pl/krs/openApi). Keep all ten KRS digits, including leading zeros. Only P exposes a national NIP, when supplied and accepted by `Stdnum\PL\Vat`. A null NIP on S reflects that scope. Finding a NIP does not establish VAT registration. No REGON is derived from the extract. The ministry’s [catalog entry](https://dane.gov.pl/pl/dataset/27606,api-krajowego-rejestru-sadowego-api-krs) says the API needs no token and lists no download limit.
+
+The API page documents 404 for an entity that was not found, but neither the reply body nor the extract fields. A gateway or a retired route can send the same status, so a readable 404 gives `Unknown` with `httpStatus` 404. An oversized page also gives `Unknown`, while a read failure preserves `Unavailable`. `Unknown` can mean an entity absent from the selected register or one that was struck off. Check the portal before you conclude either.
+
+Follow the [Ministry’s reuse conditions](https://www.gov.pl/web/sprawiedliwosc/ponowne-wykorzystywanie). Credit Ministerstwo Sprawiedliwości and describe the projection and any changes. Supply the production and retrieval times when reusing information. `generatedAt` is the reported extraction time in Polish local time, without a zone. `asOf` is the separate state date from `stanZDnia`. If the production time is missing, obtain it before reuse requiring that attribution. The API does not supply a certified extract through this client.
