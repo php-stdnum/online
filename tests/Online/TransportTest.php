@@ -196,6 +196,27 @@ it('never takes an ordinary reply from an error page over the limit', function (
     expect($result->outcome)->toBe(Outcome::Unavailable)->and($result->value)->toBeNull();
 });
 
+it('never accepts a normal XML result on HTTP 500', function () {
+    $http = new FakeHttp(new Response(500, [], '<Result>false</Result>'));
+    $result = $http->transport()->xml(
+        'Example',
+        'https://example.invalid/',
+        static fn (string $body) => (object) ['answer' => $body],
+        64,
+        [],
+        '<Query/>',
+    );
+
+    expect($result->outcome)->toBe(Outcome::Unavailable)
+        ->and($result->httpStatus)->toBe(500)
+        ->and($result->value)->toBeNull();
+});
+
+it('never interprets a JSON reply as a SOAP fault on HTTP 500', function () {
+    $http = new FakeHttp(new Response(500, [], '{}'));
+    expect($http->transport()->json('Example', 'https://example.invalid/', fn () => Outcome::ServiceError, 32)->outcome)->toBe(Outcome::Unavailable);
+});
+
 it('rewinds a body that another component has read and refuses one it cannot rewind', function () {
     $read = new Response(200, [], '{"count":3}');
     $read->getBody()->getContents();

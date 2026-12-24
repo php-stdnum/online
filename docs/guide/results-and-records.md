@@ -13,7 +13,7 @@ Every lookup has an `outcome`. A direct check that ends as `Undetermined` gives 
 | `Ambiguous` | Several rows matched or contradicted each other. | Check the register yourself. |
 | `Malformed` | The reply broke the documented format or named another identifier. | Discard it. |
 | `OutOfScope` | This client does not cover the input, the confirmation is missing or the record is restricted. | Do not repeat the call. |
-| `ConfigurationError` | A local prerequisite such as a PSR-17 factory is missing. | Fix the setup. |
+| `ConfigurationError` | A local prerequisite is missing, such as a PSR-17 factory or the DOM extension. | Fix the setup. |
 | `ServiceError` | The service rejected the request or reported an error of its own. | Check the request before you repeat it. |
 | `AccessDenied` | HTTP 401 or 403, or an explicit access refusal. | Stop and check the access rules. |
 | `Throttled` | The service is limiting requests. | Wait at least `retryAfterSeconds`. If it is null, choose a longer pause. |
@@ -31,6 +31,8 @@ Every lookup has an `outcome`. A direct check that ends as `Undetermined` gives 
 | Method | Question |
 | --- | --- |
 | `ViesClient::verify()` | Is the VAT registration valid for intra-EU trade? |
+| `SwissUidClient::verifyAssignment()` | Was the UID assigned? |
+| `SwissUidClient::verifyVat()` | Is the VAT registration active? |
 
 Read `verdict` and keep `Undetermined` pending. A negative answer applies only to the question asked. Each result includes `source`, `observedAt`, `httpStatus` and `retryAfterSeconds`. Direct checks also expose `reason`, `fromCache` and the optional VIES `trader`. See [diagnostic output](online-verification.md#record-or-serialize-a-result).
 
@@ -82,3 +84,4 @@ These are the destinations the clients request. Verify your transport’s proxy 
 | KRS | `api-krs.ms.gov.pl` | URL | no |
 | Companies House | `data.companieshouse.gov.uk` | URL | no |
 | CRO | `opendata.cro.ie` | URL | no |
+| Swiss UID | `www.uid-wse.admin.ch` | POST body | yes |

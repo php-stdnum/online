@@ -1,6 +1,6 @@
 # Compatibility and lifecycle
 
-Use 64-bit PHP 8.3–8.6 with ctype, hash and JSON. These clients use PSR-18 1.x, PSR-17 1.x and PSR-7 1.1 or 2.x. Bring the implementations and set limits in your HTTP handler. PSR-16 v3 is optional for VIES. Frameworks, loggers and containers are optional application choices.
+Use 64-bit PHP 8.3–8.6 with ctype, hash and JSON. These clients use PSR-18 1.x, PSR-17 1.x and PSR-7 1.1 or 2.x. Bring the implementations and set limits in your HTTP handler. PSR-16 v3 is optional for VIES. Install DOM for the Swiss SOAP client. Frameworks, loggers and containers are optional application choices.
 
 ## Public API
 

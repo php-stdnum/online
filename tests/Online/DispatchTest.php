@@ -37,3 +37,9 @@ it('requires a complete ANAF state and a synchronized reservation before sending
         rmdir($directory);
     }
 })->with(['healthy', 'sync failure', 'short read', 'corrupt']);
+
+it('checks for DOM before sending either Swiss request', function (string $method) {
+    $call = fn (string $scenario) => dispatchObservation(__DIR__.'/swiss-worker.php', $scenario, $method);
+    expect($call('healthy'))->toBe([1, 'Unavailable'])
+        ->and($call('no DOM'))->toBe([0, 'ConfigurationError']);
+})->with(['verifyAssignment', 'verifyVat']);

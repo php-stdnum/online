@@ -130,6 +130,28 @@ final readonly class Transport
     }
 
     /**
+     * @internal
+     * @template T of object
+     * @param Closure(string): (T|Outcome) $parse
+     * @param array<string,string> $headers
+     * @param (Closure(int, ?string): ?Outcome)|null $signal Reads HTTP 500 faults up to the normal XML limit.
+     * @return Result<T>
+     */
+    public function xml(
+        string $source,
+        #[SensitiveParameter] string $url,
+        #[SensitiveParameter] Closure $parse,
+        int $maxBytes,
+        array $headers,
+        #[SensitiveParameter] string $body,
+        #[SensitiveParameter] ?Closure $signal = null,
+    ): Result {
+        $headers += ['Accept' => 'text/xml', 'Content-Type' => 'text/xml; charset=utf-8'];
+
+        return $this->send($source, $url, $parse, $maxBytes, $headers, $body, $signal, [500 => $maxBytes]);
+    }
+
+    /**
      * @template T of object
      * @param Closure(string): (T|Outcome) $parse
      * @param array<string,string> $headers

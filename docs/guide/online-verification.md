@@ -22,6 +22,7 @@ The last column distinguishes observed replies from simulated examples and docum
 | [KRS](online-business.md#poland) | KRS → extract, possible NIP on P | — Select entrepreneurs (P) or associations (S) | Observed: P and S extracts, NIP, state date and generation time |
 | [Companies House URI](online-registers.md#companies-house-uri) | Company number → recorded status | — Selected prefixes | Observed: status |
 | [CRO](online-registers.md#irish-companies-registration-office) | Company number → snapshot status | — Check current resource UUID | Observed: status. Both dates were absent. |
+| [Swiss UID](online-registers.md#swiss-uid-publicservices) | UID or VAT → assignment or active VAT | 20/min combined, DOM | Observed: a positive verdict from each operation. Negative verdicts by specification. |
 
 ### Run the examples offline
 
@@ -68,7 +69,7 @@ Here the service is unavailable. A lookup returns `Unavailable` with a null `val
 
 ## Configure an explicit client
 
-Supply a dedicated PSR-18 client without credentials, a PSR-17 request factory and, for POST, a PSR-17 stream factory. The same object may implement both factory interfaces. [VIES](vies.md) offers an optional cache. Clients make no requests during construction.
+Supply a dedicated PSR-18 client without credentials, a PSR-17 request factory and, for POST, a PSR-17 stream factory. The same object may implement both factory interfaces. Only Swiss SOAP needs `ext-dom`. [VIES](vies.md) offers an optional cache. Clients make no requests during construction.
 
 The following fragment assumes your application already has `$httpClient`, `$requestFactory` and `$streamFactory`. You can also construct them as shown below.
 
@@ -173,7 +174,7 @@ The library checks the integrity signals exposed by the HTTP implementation. Eac
 | Any other unexpected status | `ServiceError` |
 | An exception during dispatch or while reading a successful response | `TransportError` |
 
-When an error body cannot be read, the generic HTTP classification still applies. Documented error bodies are inspected up to 8 KiB.
+Some services answer 400, 404 or 410 with a documented reply. The library inspects complete error bodies up to 8 KiB, and the guides say what it means. When a documented error body cannot be read, the generic HTTP classification still applies. KRS and Companies House give `Unknown` for a readable 404. The [Swiss UID client](online-registers.md#swiss-uid-publicservices) also reads the SOAP fault that comes with HTTP 500.
 
 Every request asks for an uncompressed reply (`Accept-Encoding: identity`). If your HTTP client decodes a compressed reply anyway, it must also remove `Content-Encoding` and correct `Content-Length`. The library does not decompress. It rewinds a seekable stream and refuses any other stream that is not at its start. It cannot notice a transfer that was cut short if your HTTP client reports a normal end and no length. For Brønnøysund, a 404 interrupted before the first byte can then look exactly like the documented empty 404 and yield `NotFound`. Confirm a consequential decision independently.
 
@@ -181,7 +182,7 @@ Decoded JSON can take much more memory than the raw body. Allow space for the HT
 
 ## Read a result
 
-A lookup returns a record or a list. A direct check returns a [VerificationResult](#direct-checks) with the answer to one question.
+A lookup returns `Result<T>` with the record, page or list requested. A direct check returns a [VerificationResult](#direct-checks) with the answer to a single question. For example, ANAF can return a record with its VAT flag set to false. That record is `Found`. Swiss UID answers the VAT question directly and can return `Negative`.
 
 ### Lookups
 
@@ -190,7 +191,7 @@ Check `$result->outcome` first. `Found` carries a typed `value`, and every other
 - `NotFound` is the answer of this service to this query. The library reports it only when the reply has the exact form that the service uses for a miss. A generic 404 cannot establish absence. Check the service guide for its handling of unknown responses.
 - False, null and an empty list mean different things. False is a reported negative. Null means that the service did not report the field or the library could not use it. An empty list means that nothing usable was listed.
 - `partial` is true when something in an otherwise usable record was missing or unusable.
-- `ConfigurationError` points to your own setup, such as a missing PSR-17 factory.
+- `ConfigurationError` points to your own setup, such as a missing PSR-17 factory, a malformed CRO resource UUID or, for Swiss lookups, the DOM extension or pending libxml errors.
 
 No failure says anything about the identifier itself. Offline validation has its own reasons.
 

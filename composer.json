@@ -61,6 +61,7 @@
         }
     },
     "suggest": {
+        "ext-dom": "Read Swiss UID SOAP responses.",
         "guzzlehttp/guzzle": "A PSR-18 client with PSR-17 factories.",
         "psr/simple-cache": "Enable optional VIES verdict caching with PSR-16 version 3.",
         "symfony/http-client": "A PSR-18 client, used together with nyholm/psr7."
