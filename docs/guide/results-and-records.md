@@ -54,6 +54,8 @@ Read `verdict` and keep `Undetermined` pending. A negative answer applies only t
 | `KasClient::status()` | `Kas\Registration` | `nip`, `date`, `status` |
 | `KrsClient::lookup()` | `Krs\Extract` | `krs`, `register`, `asOf`, `generatedAt`, `nip`, `partial` |
 | `PrhClient::lookup()` | `Prh\Company` | `businessId`, `businessStatus`, `tradeRegisterStatus`, `lastModified`, `vatEntries`, `streetPostalCode`, `mailingPostalCode`, `partial` |
+| `RorClient::lookup()` | `Ror\Organization` | `ror`, `status`, `lastModified`, `isnis`, `preferredIsni`, `relationships`, `partial` |
+| `RorClient::byIsni()` | `Ror\Matches` | `isni`, `matches`, `totalCandidates`, `nextPage`, `partial` |
 
 KAS returns `NotFound` for code B on the requested date. Code N describes a record without registration and still returns `Found`. A French VAT list that was requested and explicitly empty is distinct from an unrequested list.
 
@@ -93,3 +95,4 @@ These are the destinations the clients request. Verify your transport’s proxy 
 | Swiss UID | `www.uid-wse.admin.ch` | POST body | yes |
 | NPPES | `npiregistry.cms.hhs.gov` | URL | yes |
 | API Géo | `geo.api.gouv.fr` | URL | no |
+| ROR | `api.ror.org` | URL | `byIsni()` only |

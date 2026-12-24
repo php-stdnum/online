@@ -27,6 +27,7 @@ The last column distinguishes observed replies from simulated examples and docum
 | [Swiss UID](online-registers.md#swiss-uid-publicservices) | UID or VAT → assignment or active VAT | 20/min combined, DOM | Observed: a positive verdict from each operation. Negative verdicts by specification. |
 | [NPPES](online-additional.md#us-organization-directory) | NPI → NPI-2 listing | — Occasional organization checks | Observed: one public organization |
 | [API Géo](online-additional.md#french-postal-codes-and-communes) | French postal code → communes | 50/s/IP | Observed: communes of one postal code |
+| [ROR](online-scholarly.md#ror-v2) | ROR, institutional ISNI → status and links | 2,000/5 min/IP, see the client ID notice | Observed: records, an ISNI query and four relationship roles. Predecessor by schema. |
 
 ### Run the examples offline
 
@@ -251,7 +252,7 @@ A broken injected clock raises a diagnostic exception because the observation ca
 `json_encode($result, JSON_THROW_ON_ERROR)` gives operational metadata without a lookup value, subject or trader details. A lookup serializes its outcome.
 
 ```json
-{"source":"Example","observedAt":"2026-06-15T12:00:00Z","outcome":"found","httpStatus":200,"retryAfterSeconds":null}
+{"source":"ROR v2","observedAt":"2026-06-15T12:00:00Z","outcome":"found","httpStatus":200,"retryAfterSeconds":null}
 ```
 
 A direct check serializes its verdict, reason and cache indicator.
