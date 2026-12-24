@@ -9,4 +9,4 @@ Changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Sem
 - Verify intra-EU VAT registration with an explicit three-way verdict. Migrate from the core v0.5.1 client with optional PSR-16 caching and separate controls for returning and storing trader details.
 - Look up institutional records in France, Norway, Finland, Poland, the UK and Ireland. Check Swiss UID assignment and VAT status separately.
 - Query Romanian tax status individually or in batches under one shared request budget. Look up Czech organizations, Polish domestic VAT status and French communes, and check US organization directory listings.
-- Retrieve research organization and publication metadata from ROR, Crossref and DataCite. Select the source explicitly for each operation.
+- Retrieve research organization and publication metadata from ROR, Crossref, DataCite and the DOI Foundation. Select the source explicitly for each operation.

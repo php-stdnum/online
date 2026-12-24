@@ -156,8 +156,38 @@ The [anonymous limit](https://support.datacite.org/docs/rate-limit) is 500 reque
 
 This client reads the API only. It never reads DataCite web pages or the linked resource, whose own rights still apply. Credit DataCite. Review the applicable terms for your intended use, especially before commercial reuse.
 
+## DOI Foundation
+
+```php
+use Stdnum\Global\Doi;
+use Stdnum\Online\DoiFoundation\DoiFoundationClient;
+
+$foundation = new DoiFoundationClient($transport);
+$agency = $foundation->agency(new Doi('10.1234/example'));
+$name = $agency->value?->name;
+```
+
+[Which RA?](https://www.doi.org/the-identifier/resources/factsheets/doi-resolution-documentation/) names the registration agency of one full DOI name. The Foundation’s `name` can differ from Crossref’s `id`. Keep each provider’s label. The reply must contain exactly one record and echo the requested DOI. The response limit is 4 KiB.
+
+| Reply | Outcome |
+| --- | --- |
+| HTTP 200 with `DOI does not exist` | `NotFound` at this service |
+| HTTP 200 with `Invalid DOI` | `ServiceError` |
+| HTTP 200 with `Unknown` | `Unknown` |
+| HTTP 404 | `Unavailable` |
+
+The [DOI Handbook](https://www.doi.org/doi-handbook/DOIHandbook_2025.pdf#page=63) describes free machine resolution and the agency query in sections 2.7.2 and 6.6. It lists these texts. The JSON key `status` that carries them is known from observation only.
+
+The Handbook gives no numeric quota for this operation. Pace requests conservatively and respect throttling. Results may reflect cached proxy data.
+
+The client contacts only the Foundation. Its [privacy policy](https://www.doi.org/privacy-policy/) describes logging of IP addresses and identifier queries, including potential international transfers. The Foundation may share the caller’s IP address with the registration agency. Use only public identifiers you may disclose.
+
 ## DOI scope
 
-A provider miss gives no global verdict on a DOI name or access to a publication. Both clients use the [local DOI rules](https://github.com/php-stdnum/php-stdnum/blob/v0.5.1/docs/reference/publications-and-products.md#global-doi-provenance) for comparison. DOI path lookups reject standalone `.` and `..` path segments locally. The Crossref DOI filter also declines commas because they separate filters. Pass a DOI name without pre-encoding its suffix. In a path, a suffix slash becomes `%2F` and a literal percent sign becomes `%25`. An encoded DOI URL is decoded by the DOI parser before the client encodes the suffix. On 24 December 2026, the Crossref agency and work queries and the DataCite record query each accepted a DOI with an extra suffix slash. This confirms those requests only. These transport limits leave offline validation unchanged.
+A provider miss gives no global verdict on a DOI name or access to a publication. The three clients use the [local DOI rules](https://github.com/php-stdnum/php-stdnum/blob/v0.5.1/docs/reference/publications-and-products.md#global-doi-provenance) for comparison.
+
+DOI path lookups reject standalone `.` and `..` path segments locally. The Crossref DOI filter also declines commas because they separate filters. The Foundation lookup sends a comma [percent-encoded](https://www.doi.org/doi-handbook/DOIHandbook_2025.pdf), as section 4.7 of the Handbook requires. Pass a DOI name without pre-encoding its suffix. In a path, a suffix slash becomes `%2F` and a literal percent sign becomes `%25`. An encoded DOI URL is decoded by the DOI parser before the client encodes the suffix.
+
+On 24 December 2026, the Crossref agency and work queries, the DataCite record query and the DOI Foundation agency query each accepted a DOI with an extra suffix slash. This confirms those requests only. These transport limits leave offline validation unchanged.
 
 DOI® and DOI.ORG® are trademarks of the International DOI Foundation. These clients are independent implementations.

@@ -53,6 +53,7 @@ Read `verdict` and keep `Undetermined` pending. A negative answer applies only t
 | `CrossrefClient::works()` | `Crossref\Works` | `issn`, `works`, `totalCandidates`, `nextCursor`, `partial` |
 | `CrossrefClient::worksByIsbn()` | `Crossref\IsbnWorks` | `isbn`, `works`, `totalCandidates`, `nextCursor`, `partial` |
 | `DataCiteClient::lookup()` | `DataCite\FindableRecord` | `doi`, `resourceTypeGeneral`, `updated`, `versions`, `otherDoiRelations`, `publisherRor`, `containers`, `partial` |
+| `DoiFoundationClient::agency()` | `DoiFoundation\Agency` | `doi`, `name` |
 | `RechercheClient::entity()` | `France\LegalUnit` | `siren`, `active`, `unitUpdatedAt`, `headquarters`, `retainedSiren`, `prospectingOpposed`, `partial` |
 | `RechercheClient::establishment()` | `France\LegalUnit` | `siren`, `active`, `unitUpdatedAt`, `establishment`, `establishmentActive`, `headquartersPostalCode`, `prospectingOpposed`, `partial` |
 | `RechercheClient::vatNumbers()` | `France\LegalUnit` | `siren`, `active`, `unitUpdatedAt`, `vatNumbers`, `prospectingOpposed`, `partial` |
@@ -104,3 +105,4 @@ These are the destinations the clients request. Verify your transport’s proxy 
 | ROR | `api.ror.org` | URL | `byIsni()` only |
 | Crossref | `api.crossref.org` | URL | no |
 | DataCite | `api.datacite.org` | URL | no |
+| DOI Foundation | `doi.org` | URL | no |
