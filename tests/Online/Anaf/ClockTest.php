@@ -6,6 +6,7 @@ declare(strict_types=1);
  * SPDX-License-Identifier: MIT
  */
 
+use Composer\InstalledVersions;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7\Response;
 use Stdnum\Online\Anaf\AnafClient;
@@ -201,4 +202,17 @@ it('reports a failed completion with the provider delay and keeps later workers 
 
     expect($reply)->toBe([1, 'GateFailure', 429, 60, '2026-06-15T12:00:00+00:00'])
         ->and(anafAttempt($this->file, 'batch', PHP_INT_MAX))->toBe([0, 1, 'GateFailure', null]);
-})->with(['final write', 'final sync']);
+})->with(['final write', 'final flush', 'final sync']);
+
+it('refuses a budget outside the paths allowed to PHP without printing its path', function () {
+    $package = dirname(__DIR__, 3);
+    // Composer can install the core as a symbolic link, and PHP checks where it leads.
+    $core = realpath((string) InstalledVersions::getInstallPath('php-stdnum/php-stdnum'));
+    $allowed = implode(PATH_SEPARATOR, [$package.'/src', $package.'/tests', $package.'/vendor', $core]);
+    $command = [
+        PHP_BINARY, '-d', 'open_basedir='.$allowed, '-d', 'display_errors=1', '-d', 'error_reporting=-1',
+        __DIR__.'/budget-worker.php', $this->file, 'lookup', (string) PHP_INT_MAX, 'success', '',
+    ];
+    exec(implode(' ', array_map(escapeshellarg(...), $command)).' 2>&1', $output, $exit);
+    expect($output)->toBe(['[0,1,"GateFailure",null]'])->and($exit)->toBe(0);
+});

@@ -6,7 +6,6 @@ declare(strict_types=1);
  * SPDX-License-Identifier: MIT
  */
 
-use Nyholm\Psr7\Response;
 use Stdnum\Online\Anaf\AnafClient;
 use Stdnum\Online\Anaf\Gate;
 use Stdnum\Online\Outcome;
@@ -109,8 +108,9 @@ it('releases the queried numbers from a callback that the coordinator keeps', fu
     };
     $number = new Vat('19');
     $reference = WeakReference::create($number);
-    $client = new AnafClient((new FakeHttp(new Response(503)))->transport(), $gate);
-    expect($client->batch([$number], '2024-02-29', true)->outcome)->toBe(Outcome::Unavailable);
+    // The entries of a complete batch hold the numbers as well.
+    $client = new AnafClient((new FakeHttp(['found' => [], 'notFound' => [19]]))->transport(), $gate);
+    expect($client->batch([$number], '2024-02-29', true)->outcome)->toBe(Outcome::Found);
     unset($number);
     expect($reference->get())->toBeNull()->and(($gate->kept)()->outcome)->toBe(Outcome::GateFailure);
 });

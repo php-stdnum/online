@@ -25,6 +25,14 @@ function fwrite($stream, string $bytes): int|false
     return \fwrite($stream, $bytes);
 }
 
+// A full disk can surface only when buffered bytes reach the kernel.
+function fflush($stream): bool
+{
+    static $calls = 0;
+
+    return ++$calls === 3 && $GLOBALS['scenario'] === 'final flush' ? false : \fflush($stream);
+}
+
 function fsync($stream): bool
 {
     static $calls = 0;
