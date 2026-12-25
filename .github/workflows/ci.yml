@@ -68,10 +68,11 @@ jobs:
           composer boundary
           composer lint
           composer stan
+      # Without --ci a forgotten ->only() would replace the suite with one test.
       - name: Run offline tests and examples
         run: |
           set -o pipefail
-          composer test -- --log-junit="$RUNNER_TEMP/suite.xml" 2>&1 | tee "$RUNNER_TEMP/pest.log"
+          composer test -- --ci --log-junit="$RUNNER_TEMP/suite.xml" 2>&1 | tee "$RUNNER_TEMP/pest.log"
           php bin/check-junit.php "$RUNNER_TEMP/suite.xml" "$RUNNER_TEMP/pest.log"
           php docs/guide/vies-example.php
           php docs/guide/online-examples.php
