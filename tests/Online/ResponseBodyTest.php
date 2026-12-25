@@ -129,6 +129,7 @@ it('checks the complete byte count before trusting a Norwegian reply', function 
     'empty member' => [200, ['Content-Length' => '35,'], Outcome::Unavailable],
     'overflow' => [200, ['Content-Length' => str_repeat('9', 128)], Outcome::Unavailable],
     'conflicting lines' => [200, ['Content-Length' => ['34', '35']], Outcome::Unavailable],
+    'conflicting later line' => [200, ['Content-Length' => ['35', '34']], Outcome::Unavailable],
     'conflicting values' => [200, ['Content-Length' => '35, 36'], Outcome::Unavailable],
     'consistent lines' => [200, ['Content-Length' => ['35', '35']], Outcome::Found],
     'consistent values' => [200, ['Content-Length' => "035,\t35"], Outcome::Found],

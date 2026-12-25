@@ -197,8 +197,7 @@ it('a large body just under the limit is still read and interpreted (no false re
 });
 
 it('an unknown-size streaming body is read in bounded chunks and cannot exhaust memory', function (): void {
-    // The defence-in-depth path: a body that omits its size (getSize()===null) and
-    // would stream far past the cap. readBounded() stops at the cap regardless.
+    // The body does not state its size and would continue far beyond the limit.
     $streamingHuge = new class () implements StreamInterface {
         private int $served = 0;
 

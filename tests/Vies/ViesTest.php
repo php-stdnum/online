@@ -97,10 +97,8 @@ it('treats masked "---" trader fields as absent', function (): void {
 });
 
 it('treats a non-string trader field as absent (defensive parsing)', function (): void {
-    // A VIES body whose `name` is a JSON number, not a string: cleanField() must
-    // return null for it rather than assume a string, while a genuine string
-    // `address` is still carried through. Trader exposure is opted in so the
-    // parsed shape is observable on the return value.
+    // The name is a JSON number and must read as null. The address is a string
+    // and must be kept. Both show only when the caller asks for trader details.
     $body = '{"isValid": true, "userError": "", "name": 12345, "address": "Via Roma 1, Milano"}';
     $client = new QueueHttpClient(viesResponse(200, $body));
 

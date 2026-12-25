@@ -75,13 +75,11 @@ it('does not expose a failed clock callback or its exception chain', function ()
     $transport = new Transport(new FakeHttp('{}'), $factory, clock: static function () {
         throw new RuntimeException('PRIVATE', previous: new RuntimeException('OMIT'));
     });
-    try {
-        $transport->json('Example', 'https://example.invalid/?q=PRIVATE', fn ($row) => $row, 32);
-        test()->fail('An invalid clock cannot timestamp observations.');
-    } catch (RuntimeException $error) {
-        expect($error->getMessage())->toBe('Online observation clock failed.')
-            ->and($error->getPrevious())->toBeNull();
-    }
+    expect(fn () => $transport->json('Example', 'https://example.invalid/?q=PRIVATE', fn ($row) => $row, 32))
+        ->toThrow(function (RuntimeException $error) {
+            expect($error->getMessage())->toBe('Online observation clock failed.')
+                ->and($error->getPrevious())->toBeNull();
+        });
 });
 
 // A proxy or a retired route can answer 404 as well. Only the wording documented
@@ -393,12 +391,7 @@ it('rejects invalid HTTP statuses before interpreting the body', function (mixed
     $reply = $this->createStub(ResponseInterface::class);
     $reply->method('getStatusCode')->willReturnCallback(static fn () => $status);
     $reply->method('getHeader')->willReturn([]);
-    $transport = (new FakeHttp($reply))->transport();
-    $call = fn () => $transport->json('Example', 'https://example.invalid/', fn ($root) => $root, 32);
-    $result = null;
-    expect(function () use ($call, &$result) {
-        $result = $call();
-    })->not->toThrow(Throwable::class);
+    $result = (new FakeHttp($reply))->transport()->json('Example', 'https://example.invalid/', fn ($root) => $root, 32);
     expect($result->outcome)->toBe(Outcome::TransportError)
         ->and($result->httpStatus)->toBeNull()
         ->and($result->value)->toBeNull();

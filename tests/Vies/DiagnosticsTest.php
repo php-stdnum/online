@@ -106,4 +106,4 @@ it('redacts a cache secret passed in the wrong argument of a strict call', funct
     } finally {
         ini_set('zend.exception_ignore_args', $previous);
     }
-})->with(['ttl', 'negativeTtl']);
+})->with(['ttl', 'negativeTtl', 'includeTraderInfo', 'cacheTraderInfo']);

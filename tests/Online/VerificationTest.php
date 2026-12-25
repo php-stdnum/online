@@ -24,6 +24,7 @@ it('refuses contradictory verification metadata', function (VerificationVerdict 
     [VerificationVerdict::Undetermined, Outcome::Malformed, 200, -1, false],
     [VerificationVerdict::Undetermined, Outcome::Timeout, null, null, true],
     [VerificationVerdict::Undetermined, Outcome::Discontinued, null, 10, false],
+    [VerificationVerdict::Undetermined, Outcome::Discontinued, 503, null, false],
 ]);
 
 it('reports a discontinued service without implying a new observation from the provider', function () {
