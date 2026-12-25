@@ -19,7 +19,7 @@ The package covers 17 services with 26 methods. Each guide gives the terms of a 
 
 A dash in the “Rate limit or condition” column means that we found no published number. Space your calls out even then.
 
-The last column separates what a real reply showed from what we know only from documentation or simulated data. The real requests were made from 20 to 24 December 2026 for public organizations, official examples and published works. KAS was checked on its official test service only, and VIES with simulated replies only. A reply on one day says nothing about the service today.
+The last column separates what a real reply showed from what we know only from documentation or simulated data. The real requests were made from 20 to 25 December 2026 for public organizations, official examples and published works. KAS was checked on its official test service only, and VIES with simulated replies only. A reply on one day says nothing about the service today.
 
 | Service and example | Input and observation | Rate limit or condition | Evidence |
 | --- | --- | --- | --- |
@@ -32,7 +32,7 @@ The last column separates what a real reply showed from what we know only from d
 | [KAS WL2](online-additional.md#polish-national-vat-status) | NIP → dated domestic VAT status | 50,000/day/IP, avoid bursts | Official sandbox only: a listed NIP and one missing from the list (B). Production route untested. |
 | [ARES](online-additional.md#czech-ares) | IČO → legal form, dates, reported DIČ and seat postal code | 500/min/user, sequential | Observed: legal form and update date. Formation, termination, DIČ and postal code by schema. |
 | [Companies House URI](online-registers.md#companies-house-uri) | Company number → recorded status | — Selected prefixes | Observed: status |
-| [CRO](online-registers.md#irish-companies-registration-office) | Company number → snapshot status | — Check current resource UUID | Observed: status. Both dates were absent. |
+| [CRO](online-registers.md#irish-companies-registration-office) | Company number → snapshot status | — Check current resource UUID | Observed: status and the echoed filter. Both dates were absent. |
 | [Swiss UID](online-registers.md#swiss-uid-publicservices) | UID or VAT → assignment or active VAT | 20/min combined, DOM | Observed: a positive verdict from each operation. Negative verdicts by specification. |
 | [NPPES](online-additional.md#us-organization-directory) | NPI → NPI-2 listing | — Occasional organization checks | Observed: one public organization |
 | [API Géo](online-additional.md#french-postal-codes-and-communes) | French postal code → communes | 50/s/IP | Observed: communes of one postal code |

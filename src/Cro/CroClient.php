@@ -12,6 +12,7 @@ use SensitiveParameter;
 use stdClass;
 use Stdnum\IE\CroCompanyNumber;
 use Stdnum\Online\Internal\Fields;
+use Stdnum\Online\Internal\Json;
 use Stdnum\Online\Internal\RedactsDebugInfo;
 use Stdnum\Online\Outcome;
 use Stdnum\Online\Result;
@@ -75,15 +76,9 @@ final readonly class CroClient
             || (property_exists($result, 'resource_id') && (! is_string($result->resource_id) || strtolower($result->resource_id) !== $this->resourceId))) {
             return Outcome::Malformed;
         }
-        // A different or more restrictive filter cannot establish a miss for this query.
-        if (property_exists($result, 'filters')) {
-            $filter = $result->filters;
-            if (! $filter instanceof stdClass || ! in_array(get_object_vars($filter), [
-                ['company_num' => (int) $company->compact()],
-                ['company_num' => $company->compact()],
-            ], true)) {
-                return Outcome::Malformed;
-            }
+        // The answer to another or a narrower query settles nothing here.
+        if (property_exists($result, 'filters') && ! self::describes($result->filters, $company)) {
+            return Outcome::Malformed;
         }
         $total = $result->total ?? null;
         $rows = $result->records ?? null;
@@ -97,8 +92,7 @@ final readonly class CroClient
             if (! $record instanceof stdClass) {
                 return Outcome::Malformed;
             }
-            $number = $record->company_num ?? null;
-            if ($number !== $company->compact() && $number !== (int) $company->compact()) {
+            if (! self::names($record->company_num ?? null, $company)) {
                 return Outcome::Malformed;
             }
             if ($total === 1) {
@@ -107,6 +101,23 @@ final readonly class CroClient
         }
 
         return Outcome::Ambiguous;
+    }
+
+    /** The echo can repeat the JSON text of the request or hold its single value in a list. */
+    private static function describes(#[SensitiveParameter] mixed $filter, #[SensitiveParameter] CroCompanyNumber $company): bool
+    {
+        $filter = is_string($filter) ? Json::decode($filter) : $filter;
+        if (! $filter instanceof stdClass || array_keys(get_object_vars($filter)) !== ['company_num']) {
+            return false;
+        }
+        $number = $filter->company_num;
+
+        return self::names(is_array($number) && count($number) === 1 ? $number[0] : $number, $company);
+    }
+
+    private static function names(#[SensitiveParameter] mixed $number, #[SensitiveParameter] CroCompanyNumber $company): bool
+    {
+        return $number === $company->compact() || $number === (int) $company->compact();
     }
 
     private function project(#[SensitiveParameter] stdClass $row, #[SensitiveParameter] CroCompanyNumber $company): CompanyStatus

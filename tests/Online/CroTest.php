@@ -148,24 +148,68 @@ it('names CRO fields that could not be read', function () {
     expect($record->issues)->toBe(['company_status', 'company_status_date']);
 });
 
-it('checks an echoed CRO filter before interpreting the row count', function (mixed $filters, bool $matches) {
-    $rows = [['company_num' => 765432, 'company_status' => 'Normal']];
-    foreach ([[], $rows] as $records) {
+it('reads the complete reply of the register', function () {
+    $column = static fn (string $id, string $type): array => ['id' => $id, 'type' => $type, 'info' => ['label' => 'Example', 'notes' => 'Example', 'type_override' => '']];
+    $http = new FakeHttp(['help' => 'https://opendata.cro.ie/api/3/action/help_show?name=datastore_search', 'success' => true, 'result' => [
+        'fields' => [$column('company_num', 'numeric'), $column('company_status', 'text'), $column('company_status_date', 'timestamp'), $column('comp_dissolved_date', 'timestamp')],
+        'filters' => ['company_num' => 765432],
+        'include_total' => true,
+        'limit' => 2,
+        'records_format' => 'objects',
+        'resource_id' => '3fef41bc-b8f4-4b10-8434-ce51c29b1bba',
+        'total_estimation_threshold' => null,
+        'records' => [['company_num' => 765432, 'company_status' => 'Normal ', 'company_status_date' => null, 'comp_dissolved_date' => null]],
+        '_links' => ['start' => '/api/3/action/datastore_search?limit=2', 'next' => '/api/3/action/datastore_search?limit=2&offset=2'],
+        'total' => 1,
+        'total_was_estimated' => false,
+    ]]);
+    $result = (new CroClient($http->transport()))->status(new CroCompanyNumber('765432'));
+    expect($result->outcome)->toBe(Outcome::Found)
+        ->and($result->value->status)->toBe('Normal')
+        ->and($result->value->issues)->toBe([]);
+});
+
+it('accepts an echoed CRO filter only when it describes the same query', function (mixed $filters, bool $same) {
+    $row = ['company_num' => 765432, 'company_status' => 'Normal'];
+    foreach ([[[], Outcome::NotFound], [[$row], Outcome::Found], [[$row, $row], Outcome::Ambiguous]] as [$records, $answer]) {
         $http = new FakeHttp(['success' => true, 'result' => [
             'total' => count($records), 'records' => $records, 'filters' => $filters,
         ]]);
         $result = (new CroClient($http->transport()))->status(new CroCompanyNumber('765432'));
-        $expected = $records === [] ? Outcome::NotFound : Outcome::Found;
-        expect($result->outcome)->toBe($matches ? $expected : Outcome::Malformed)
-            ->and($result->value !== null)->toBe($matches && $records !== []);
+        expect($result->outcome)->toBe($same ? $answer : Outcome::Malformed)
+            ->and($result->value !== null)->toBe($same && $answer === Outcome::Found);
     }
 })->with([
-    'numeric echo' => [['company_num' => 765432], true],
-    'text echo' => [['company_num' => '765432'], true],
-    'different number' => [['company_num' => 765431], false],
+    'number' => [['company_num' => 765432], true],
+    'text' => [['company_num' => '765432'], true],
+    'one number in a list' => [['company_num' => [765432]], true],
+    'one text in a list' => [['company_num' => ['765432']], true],
+    'JSON text' => ['{"company_num":765432}', true],
+    'JSON text with a list' => ['{"company_num": ["765432"]}', true],
+    'another number' => [['company_num' => 765431], false],
+    'another number in a list' => [['company_num' => [765431]], false],
+    'another number in JSON text' => ['{"company_num":765431}', false],
+    'a second number' => [['company_num' => [765432, 765431]], false],
+    'repeated name in JSON text' => ['{"company_num":765431,"company_num":765432}', false],
+    'no number' => [['company_num' => []], false],
+    'nested list' => [['company_num' => [[765432]]], false],
+    'named value' => [['company_num' => ['eq' => 765432]], false],
     'padded number' => [['company_num' => '0765432'], false],
-    'wrong type' => [['company_num' => true], false],
+    'padded number in a list' => [['company_num' => ['0765432']], false],
+    'truth value' => [['company_num' => true], false],
+    'missing value' => [['company_num' => null], false],
     'another condition' => [['company_num' => 765432, 'company_status' => 'Normal'], false],
+    'another column' => [['company_name' => 765432], false],
     'empty filter' => [new stdClass(), false],
-    'null filter' => [null, false],
+    'list of filters' => [[['company_num' => 765432]], false],
+    'bare number' => [765432, false],
+    'text that is not JSON' => ['company_num', false],
+    'null' => [null, false],
 ]);
+
+it('never reads the row of another company, whatever the filter says', function (int|string $number) {
+    $http = new FakeHttp(['success' => true, 'result' => [
+        'total' => 1, 'records' => [['company_num' => $number, 'company_status' => 'Normal']], 'filters' => ['company_num' => 765432],
+    ]]);
+    expect((new CroClient($http->transport()))->status(new CroCompanyNumber('765432'))->outcome)->toBe(Outcome::Malformed);
+})->with([765431, '0765432', '765432 ']);
