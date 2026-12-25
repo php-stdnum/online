@@ -2,7 +2,7 @@
 
 Validation, detection, conversion and generation never leave your server. To ask a register about a number, choose the client for that service and call it yourself. Send only the public identifier of a known organization or publication, never a personal identifier, a name or customer data. [What each call sends](results-and-records.md#what-each-call-sends) lists the host and where the identifier travels.
 
-Twelve methods also take `institutional: true`. Pass it only when you have confirmed that the subject is an organization and not a private person or a sole trader. The library cannot check that and does not store your answer. With `false` it sends nothing and returns `OutOfScope`.
+For 12 of the 26 methods you also pass `institutional: true`. Do that only when you have confirmed that the subject is an organization and not a private person or a sole trader. The library cannot check that and does not store your answer. With `false` it sends nothing and returns `OutOfScope`.
 
 | Question | Guide |
 | --- | --- |
@@ -84,7 +84,7 @@ $transport = new Transport(new FakeHttp(new Response(503)), $factory, $factory);
 
 Here the service is unavailable. A lookup returns `Unavailable` with a null `value`, and a direct check stays `Undetermined`. To see a record, give `FakeHttp` one `Response` for each request.
 
-The [example program](online-examples.php) does that for the 16 services other than VIES. It checks each value it reads and prints one line per check. Copy it next to `vendor/`, enable `ext-dom` for Swiss UID and run `php online-examples.php`. In a checkout of this repository, run `php docs/guide/online-examples.php` after `composer install`.
+The [example program](online-examples.php) does that for every service except VIES. It checks each value it reads and prints one line per check. Copy it next to `vendor/`, enable `ext-dom` for Swiss UID and run `php online-examples.php`. In a checkout of this repository, run `php docs/guide/online-examples.php` after `composer install`.
 
 ## Configure an explicit client
 

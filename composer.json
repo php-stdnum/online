@@ -1,6 +1,6 @@
 {
     "name": "php-stdnum/online",
-    "description": "Check VAT numbers, companies, DOIs and other identifiers against VIES, ANAF, Companies House, Crossref, ROR and 12 more public services.",
+    "description": "Check VAT numbers, companies, DOIs and other identifiers against 17 public services, including VIES, ANAF, Companies House, Crossref and ROR.",
     "type": "library",
     "license": "MIT",
     "homepage": "https://php-stdnum.org/",
