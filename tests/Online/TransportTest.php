@@ -259,7 +259,7 @@ it('keeps the provider delay when the body breaks during the transfer', function
 
 // Exception traces and error reports print arguments. Only fixed or numeric ones may appear.
 it('marks every argument that can carry a subject or a reply as sensitive', function () {
-    $plain = ['bool', 'int', 'DateTimeImmutable', 'Outcome', 'Register', 'VerificationVerdict', 'CacheOperation'];
+    $plain = ['bool', 'int', 'DateTimeImmutable', 'Outcome', 'VerificationVerdict', 'CacheOperation'];
     $fixed = ['$source', '$headers', '$kind', '$method', '$state', '$file'];
     $seen = $marked = 0;
     $open = [];

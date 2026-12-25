@@ -78,7 +78,7 @@ final readonly class RorClient
      * @param bool $institutional Pass true only for a known organization. False returns OutOfScope without sending a request.
      * @return Result<Matches>
      */
-    public function byIsni(#[SensitiveParameter] Isni $isni, #[SensitiveParameter] bool $institutional, int $page = 1): Result
+    public function byIsni(#[SensitiveParameter] Isni $isni, #[SensitiveParameter] bool $institutional, #[SensitiveParameter] int $page = 1): Result
     {
         if (! $institutional || $page < 1 || $page > self::LAST_PAGE) {
             return $this->transport->reject(self::SOURCE, Outcome::OutOfScope);

@@ -24,7 +24,7 @@ The package supports two core series, 0.5 and 0.6. Composer picks the newest pub
 
 ## Proposing a change
 
-* Mark sensitive parameters with `#[SensitiveParameter]` on public methods, constructors and closures. Include arguments that can receive an identifier by mistake, even if a type error prevents the call. Check each sensitive fragment separately in exception traces with `zend.exception_ignore_args=0`. Keep record data out of native debug output.
+* Mark sensitive parameters with `#[SensitiveParameter]` on methods, constructors and closures of any visibility. In a client, mark every public argument. A caller can pass an identifier in the wrong place, and the type error then carries it. Check each sensitive fragment separately in exception traces with `zend.exception_ignore_args=0`. Keep record data out of native debug output.
 * Start with a failing test and the provider’s current specification. Document the permitted purpose, disclosure rules, quotas, attribution, error vocabulary, identity checks and lifecycle.
 * Exercise synthetic success, absence, ambiguity, contradictory fields, size limits and configuration failures. Make no real provider requests in tests. Use only institutional or fictional specimens. Do not paste responses into issues or fixtures.
 * Keep transport policy explicit. Never add implicit retries, discovery or fallback calls. Separate direct verdicts from record projections. Design for partial records and review the names of new public parameters.

@@ -28,7 +28,7 @@ final readonly class KrsClient
     }
 
     /** @return Result<Extract> */
-    public function lookup(#[SensitiveParameter] Krs $krs, Register $register): Result
+    public function lookup(#[SensitiveParameter] Krs $krs, #[SensitiveParameter] Register $register): Result
     {
         return $this->transport->json(
             'Ministerstwo Sprawiedliwości • KRS OdpisAktualny '.$register->value,
