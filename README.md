@@ -28,7 +28,7 @@ Then [set up the client](https://github.com/php-stdnum/online/blob/main/docs/gui
 
 ## Quick start
 
-This example uses only Nyholm PSR-7 and a fake HTTP client. After release, install `composer require "php-stdnum/online:^0.1" "nyholm/psr7:^1.8"`. Save the example beside `vendor/` and run `php example.php`. It prints `Check unavailable`. The sample number is synthetic and must stay offline.
+This example uses only Nyholm PSR-7 and a fake HTTP client. After release, run `composer require "php-stdnum/online:^0.1" "nyholm/psr7:^1.8"`. Save the example beside `vendor/` and run `php example.php`. It prints `Check unavailable`. The sample number is synthetic and must stay offline.
 
 ```php
 <?php
@@ -118,7 +118,7 @@ The same `$transport` works for the client of every other service. ANAF also nee
 | A Czech IČO, a Polish NIP, a US NPI or a French postal code | [ARES, KAS, NPPES, API Géo](https://github.com/php-stdnum/online/blob/main/docs/guide/online-additional.md) |
 | A ROR ID, ISNI, DOI, ISSN or ISBN | [ROR, Crossref, DataCite, DOI Foundation](https://github.com/php-stdnum/online/blob/main/docs/guide/online-scholarly.md) |
 
-[Compare all 17 services](https://github.com/php-stdnum/online/blob/main/docs/guide/online-verification.md#service-directory), [start from a question](https://github.com/php-stdnum/online/blob/main/docs/guide/operations.md) or run the [offline examples](https://github.com/php-stdnum/online/blob/main/docs/guide/online-examples.php). [Moving from the VIES client of core 0.5.1](https://github.com/php-stdnum/online/blob/main/docs/guide/vies.md#migrate-from-core-v051) takes one extra step.
+[Compare all 17 services](https://github.com/php-stdnum/online/blob/main/docs/guide/online-verification.md#service-directory), [start from a question](https://github.com/php-stdnum/online/blob/main/docs/guide/operations.md) or run the [offline examples](https://github.com/php-stdnum/online/blob/main/docs/guide/online-examples.php). If you use the VIES client of core 0.5.1, follow the [migration guide](https://github.com/php-stdnum/online/blob/main/docs/guide/vies.md#migrate-from-core-v051).
 
 Read the terms and limits of a service before you use it. Each guide links to them. Some methods take `institutional: true`, which states that you have checked that the subject is an organization and not a private person. Never send generated identifiers to a real service. A positive answer does not prove who your customer is and does not approve a transaction.
 

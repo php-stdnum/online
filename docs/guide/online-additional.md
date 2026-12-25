@@ -1,4 +1,4 @@
-# Exact institutional checks
+# ARES, Polish VAT status, NPPES and French communes
 
 **Unreleased.** These clients are available in the source tree only.
 
@@ -40,7 +40,7 @@ use Stdnum\PL\Vat;
 
 $result = (new KasClient($transport))->status(new Vat('1234563218'), '2024-02-29', institutional: true);
 $registration = match ($result->outcome) {
-    Outcome::Found => $result->value->status->name,
+    Outcome::Found => $result->value?->status->name,
     Outcome::NotFound => 'No entry for this NIP on this date',
     default => 'Status unknown',
 };

@@ -32,7 +32,10 @@ final readonly class AnafClient
     {
     }
 
-    /** @return Result<Record> */
+    /**
+     * @param bool $institutional Pass true only for a known organization. False returns OutOfScope without sending a request.
+     * @return Result<Record>
+     */
     public function lookup(#[SensitiveParameter] Vat $cui, #[SensitiveParameter] string $date, #[SensitiveParameter] bool $institutional): Result
     {
         $result = $this->batch([$cui], $date, $institutional);
@@ -55,6 +58,7 @@ final readonly class AnafClient
 
     /**
      * @param list<Vat> $cuis One to 100 distinct, known organizations.
+     * @param bool $institutional Pass true only for known organizations. False returns OutOfScope without sending a request.
      * @return Result<Batch>
      * @throws RuntimeException If the observation clock fails.
      */

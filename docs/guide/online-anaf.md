@@ -12,12 +12,12 @@ This package contains client code. It holds no ANAF data and relays no requests.
 
 | Document | What it says | What it means here |
 | --- | --- | --- |
-| [Web services page](https://www.anaf.ro/portal/servicii-online/servicii-pentru-terti/servicii-web-api) | The services allow “integrarea cu aplicații și extragerea automată de date electronice”. It links v9. | Calls from application code are the published purpose. |
+| [Web services page](https://www.anaf.ro/portal/servicii-online/servicii-pentru-terti/servicii-web-api) | The services allow “integrarea cu aplicații și extragerea automată de date electronice” (integration with applications and automatic extraction of electronic data, our translation). It links v9. | Calls from application code are the published purpose. |
 | [v9 contract](https://static.anaf.ro/static/10/Anaf/Informatii_R/Servicii_web/doc_WS_V9.txt) | At most 100 CUI values per request and one request per second per client. “Orice tentativa de suprasolicitare a serverului va fi pedepsita conform reglementarilor in vigoare.” | Attempts to overload the server are punished under the rules in force. The document refers to the law and names no amount. The gate below is mandatory. |
-| [General portal terms](https://www.anaf.ro/portal/termeni-conditii-generale) | Information may be used “exclusiv în scop informativ și necomercial”, with its source. Databases are listed among the protected content. Abusive use can be sanctioned under the law. | The terms name neither v9 nor web services. Whether they restrict commercial reuse of v9 answers is unresolved. |
-| [General API terms](https://static.anaf.ro/static/10/Anaf/termeni_conditii_API.pdf) | No logos and no claims such as “aprobat MF sau ANAF”. Access can be suspended. | They cover Ministry of Finance and ANAF APIs in general and do not name v9. Follow them in your application too. |
+| [General portal terms](https://www.anaf.ro/portal/termeni-conditii-generale) | Information may be used “exclusiv în scop informativ și necomercial” (exclusively for informational and non-commercial purposes, our translation), with its source. Databases are listed among the protected content. Abusive use can be sanctioned under the law. | The terms name neither v9 nor web services. Whether they restrict commercial reuse of v9 answers is unresolved. |
+| [General API terms](https://static.anaf.ro/static/10/Anaf/termeni_conditii_API.pdf) | No logos and no claims such as “aprobat MF sau ANAF” (approved by the Ministry of Finance or ANAF, our translation). Access can be suspended. | They cover Ministry of Finance and ANAF APIs in general and do not name v9. Follow them in your application too. |
 
-ANAF has not reviewed or approved this client. The MIT licence covers the code and grants no rights in ANAF data. Settle the unresolved point for your own use before you resell, publish or redistribute answers. [Attribution](../../NOTICE.md#online-data-sources)
+ANAF has not reviewed or approved this client. The MIT license covers the code and grants no rights in ANAF data. Settle the unresolved point for your own use before you resell, publish or redistribute answers. [Attribution](../../NOTICE.md#online-data-sources)
 
 ## Share one budget
 
@@ -150,13 +150,12 @@ The examples use synthetic data and fake HTTP only. Supply `$transport` with a s
 ```php
 use Stdnum\Online\Anaf\AnafClient;
 use Stdnum\Online\Anaf\FileGate;
-use Stdnum\Online\Outcome;
 use Stdnum\RO\Vat;
 
 $anaf = new AnafClient($transport, new FileGate($budgetFile));
 $result = $anaf->lookup(new Vat('RO11111110'), '2024-02-29', institutional: true);
-if ($result->outcome === Outcome::Found) {
-    $record = $result->value;
+$record = $result->value;
+if ($record !== null) {
     $dated = [$record->date, $record->vat, $record->cashAccounting,
         $record->inactive, $record->eInvoice];
     $reported = [$record->tradeRegister, $record->reportedCaen, $record->issues];

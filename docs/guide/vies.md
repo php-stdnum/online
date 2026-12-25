@@ -2,7 +2,7 @@
 
 ## Check a registration
 
-Use `Stdnum\Online\Vies\ViesClient::verify()` to ask whether a partner’s VAT number is valid for cross-border transactions within the EU. Check the [European Commission’s VIES conditions](https://ec.europa.eu/taxation_customs/vies/#/disclaimer) first. Use the service for its permitted purpose with a genuine trading partner. Do not enumerate numbers or send examples. See [Your Europe](https://europa.eu/youreurope/business/taxation/vat/check-vat-number-vies/index_en.htm) if your partner expects a different answer.
+Use `Stdnum\Online\Vies\ViesClient::verify()` to ask whether a partner’s VAT number is valid for cross-border transactions within the EU. Check the [European Commission’s VIES conditions](https://ec.europa.eu/taxation_customs/vies/#/disclaimer) first. Use the service for its permitted purpose with a genuine trading partner. Do not enumerate numbers or send examples. See [Your Europe](https://europa.eu/youreurope/business/finance-and-tax/vat/check-vat-number-vies/index_en.htm) if your partner expects a different answer.
 
 Pass `Stdnum\EU\Vat` or a registered national `Stdnum\Contract\NationalVatNumber` for one of the 27 member states. The client uses the validated national value as supplied by the object. The Greek fiscal prefix is `EL`, even when the EU input starts with `GR`. Italian callers use `Stdnum\IT\PartitaIva\PartitaIva`. The client preserves leading zeros and historical forms. It does not revalidate Bulgarian, Czech or Latvian numbers against today’s date.
 
@@ -24,7 +24,7 @@ A contradictory label, mismatched echo, duplicate JSON key, failed operation, in
 
 ## Migrate from core v0.5.1
 
-After ONLINE is published, keep core on its current series for the first step. An application that uses core classes directly should declare the compatible core series so that Composer cannot select a different series during a dependency update.
+After php-stdnum/online is published, keep core on its current series for the first step. An application that uses core classes directly should declare the compatible core series so that Composer cannot select a different series during a dependency update.
 
 ```sh
 composer require "php-stdnum/php-stdnum:^0.5.1" "php-stdnum/online:^0.1"
@@ -65,7 +65,7 @@ The result and the verdict enum are both truthy in PHP. Match the verdict explic
 
 Update bindings, type hints, named arguments and reflection-based member lists. `Stdnum\Online\VerificationResult` replaces `Stdnum\Verification\ExistenceResult`. Its `verdict` replaces `status`, and its nullable `reason` uses `Stdnum\Online\Outcome`.
 
-| Core v0.5.1 | ONLINE |
+| Core v0.5.1 | php-stdnum/online |
 | --- | --- |
 | `ExistenceStatus::Exists`, `isExists()` | `VerificationVerdict::Positive` |
 | `ExistenceStatus::NotExists`, `isNotExists()` | `VerificationVerdict::Negative` |

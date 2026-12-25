@@ -84,7 +84,7 @@ $transport = new Transport(new FakeHttp(new Response(503)), $factory, $factory);
 
 Here the service is unavailable. A lookup returns `Unavailable` with a null `value`, and a direct check stays `Undetermined`. To see a record, give `FakeHttp` one `Response` for each request.
 
-The [example program](online-examples.php) does that for the 16 services other than VIES and prints the values it reads. Copy it next to `vendor/`, enable `ext-dom` for Swiss UID and run `php online-examples.php`. In a checkout of this repository, run `php docs/guide/online-examples.php` after `composer install`.
+The [example program](online-examples.php) does that for the 16 services other than VIES. It checks each value it reads and prints one line per check. Copy it next to `vendor/`, enable `ext-dom` for Swiss UID and run `php online-examples.php`. In a checkout of this repository, run `php docs/guide/online-examples.php` after `composer install`.
 
 ## Configure an explicit client
 
@@ -208,7 +208,7 @@ Check `$result->outcome` first. `Found` carries a typed `value`, and every other
 - `NotFound` is the answer of this service to this query. The library reports it only when the reply has the exact form that the service uses for a miss. A generic 404 cannot establish absence. Check the service guide for its handling of unknown responses.
 - False, null and an empty list mean different things. False is a reported negative. Null means that the service did not report the field or the library could not use it. An empty list means that nothing usable was listed.
 - `partial` is true when something in an otherwise usable record was missing or unusable.
-- `ConfigurationError` points to your own setup, such as a missing PSR-17 factory, a malformed CRO resource UUID or, for Swiss lookups, the DOM extension or pending libxml errors.
+- `ConfigurationError` points to your own setup, such as a missing PSR-17 factory, a malformed CRO resource UUID or, for Swiss checks, the DOM extension or pending libxml errors.
 
 No failure says anything about the identifier itself. Offline validation has its own reasons.
 
