@@ -73,14 +73,22 @@ Update bindings, type hints, named arguments and reflection-based member lists. 
 | `UndeterminedReason::Timeout` | `Timeout` for a VIES timeout signal |
 | `UndeterminedReason::TransportError` | `TransportError` for a failed transfer |
 | `UndeterminedReason::RateLimited` | `Throttled` |
-| `UndeterminedReason::MalformedResponse` | `Malformed`, `TooLarge` above the size limit or `Unavailable` for an incomplete body or length mismatch |
+| `UndeterminedReason::MalformedResponse` | `Malformed`, `TooLarge` above the size limit or `Unavailable` for an incomplete body or a reported failure |
 | `UndeterminedReason::ServiceUnavailable` | `Unavailable` for an outage, an unknown code or HTTP 404, 408 or 5xx. `AccessDenied` for HTTP 401 or 403, `IP_BLOCKED` or `VAT_BLOCKED`. `Redirect` for 3xx. `ServiceError` for other unexpected statuses, `INVALID_INPUT`, `INVALID_REQUESTER_INFO`, `INVALID_REQUESTER_MS` or `INVALID_REQUESTER_VAT_NUMBER` |
 
-`OutOfScope` and `ConfigurationError` can prevent dispatch. Some replies accepted by core v0.5.1 now give `Undetermined`, including those with duplicate JSON keys, inconsistent lengths or conflicting VAT numbers. Review retry policies and treat unfamiliar reasons as inconclusive.
+The client reads the named codes from the `userError` field of an HTTP 200 reply, so the status alone does not show that a check completed. If that reply also has `actionSucceed` set to false or a nonempty `errorWrappers` list, the action failed. The result is then `Unavailable`, whatever code the reply carries.
+
+`OutOfScope` and `ConfigurationError` can prevent dispatch. Some replies accepted by core v0.5.1 now give `Undetermined`, including those with duplicate JSON keys, inconsistent lengths, conflicting VAT numbers or a reported failure. That includes a French number whose two-character key is `FR`, if VIES repeats the number without its key. Any exception from the HTTP client now gives `TransportError`. Core v0.5.1 let exceptions outside PSR-18 reach your code, so watch this reason if you relied on that. Review retry policies and treat unfamiliar reasons as inconclusive.
 
 ### Before upgrading core
 
-1. Remove `Stdnum\Verification\ExistenceVerifiable` constraints and registry filters. After the upgrade, an `instanceof` check against that interface can silently evaluate to false and skip verification. Pass the VAT object directly. To replace `existenceCountryCode()` and `existenceNationalNumber()` outside verification, read the EU object’s `prefix` and `toNational()->value()`. For a national object use its fiscal prefix and `value()`.
+1. Remove type hints for `Stdnum\Verification\ExistenceVerifiable` and every condition on a retired name. After the upgrade such a condition is false without an error or a log entry, so the application skips the check. Look for `instanceof`, `is_a()`, `is_subclass_of()` and `class_implements()` with the old interface, `method_exists()` and `is_callable()` on the old methods, `class_exists()` and `interface_exists()`, and filters over `Registry::all()`. This search lists them together with imports and string references. Replace `src` with your own directories. Names below `Stdnum\Online` belong to the new client. If an import gives a class another name, search for that name too.
+
+   ```sh
+   grep -rnwE 'Vies|Stdnum\\+Verification|Existence(Verifiable|Result|Status)|existence(CountryCode|NationalNumber)|is(Exists|NotExists|Undetermined)|withoutTrader' src
+   ```
+
+   Pass the VAT object directly. To replace `existenceCountryCode()` and `existenceNationalNumber()` outside verification, read the EU object’s `prefix` and `toNational()->value()`. For a national object use its fiscal prefix and `value()`.
 2. While the old PHP classes are available, migrate or invalidate stored results, queued messages and sessions. An unavailable enum can make `unserialize()` return `false` for the whole payload. `session_start()` can discard the entire session, including unrelated data. A failed read leaves the check pending. Preserve original timestamps when known.
 3. Exercise all three verdicts, including in workers. After core v0.6.0 is published and your application has migrated, upgrade both requirements together.
 
@@ -88,7 +96,7 @@ Update bindings, type hints, named arguments and reflection-based member lists. 
 composer require "php-stdnum/php-stdnum:^0.6" "php-stdnum/online:^0.1"
 ```
 
-Review the lock file, rebuild the container and restart workers. To roll back, restore the application and its lock file together, run `composer install` and restart workers. Check that the restored code can read any stored data it needs.
+Review the lock file, rebuild the container and restart workers. A worker started before the update keeps the classes it has loaded and fails when it needs another retired one. To roll back, restore the application and its lock file together, run `composer install` and restart workers. Check that the restored code can read any stored data it needs.
 
 ## Cache and trader details
 
@@ -113,4 +121,4 @@ Keys start with `online.vies.v1.`, separate from the old PHP object cache. Each 
 
 `cacheReadFailures()`, `cacheWriteFailures()` and `cacheFailures()` count backend failures on a client instance. A failed read allows a fresh check. A refused write counts as a write failure and leaves the verdict intact.
 
-Update `onCacheFailure` to accept only `Stdnum\Online\Vies\CacheOperation` (`Read` or `Write`). Remove the old throwable argument and handlers for `ViesCacheWriteRefusedException`. An observer requiring two arguments will silently stop reporting failures because the client catches observer errors. The counters still work.
+Update `onCacheFailure` to accept only `Stdnum\Online\Vies\CacheOperation` (`Read` or `Write`). Remove the old throwable argument and handlers for `ViesCacheWriteRefusedException`. An observer that requires two arguments or declares the old enum will silently stop reporting failures because the client catches observer errors. The counters still work.
