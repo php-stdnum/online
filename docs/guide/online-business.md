@@ -86,7 +86,7 @@ The filter compares the trimmed text with ENK and PERS. Other nonempty text of u
 
 The register documents an empty HTTP 404 for a miss. An HTML error page, an explicit read failure or a conflicting `Content-Length` gives `Unavailable`. The service need not send `Content-Length: 0`. If a transfer stops before the first byte and the HTTP client reports clean EOF with no useful length or error, the PSR-7 response can look exactly like a genuine empty 404. Use an HTTP stack that reports broken transfers and seek independent confirmation for consequential decisions.
 
-A deleted unit answers with status 200, a `deletedOn` date and fewer fields. Its MVA flag is null and the record is complete. A unit withdrawn from the open data, for example for legal reasons, answers 410 and yields `Removed`. The register asks holders of copies to delete them too.
+A deleted unit answers with status 200, a `deletedOn` date and fewer fields. Its MVA flag is null and the record is complete. The published format has no flag for a deleted unit. If a reply carries one anyway, the record keeps both facts, so read `deletedOn` before the flag. A unit withdrawn from the open data, for example for legal reasons, answers 410 and yields `Removed`. The register asks holders of copies to delete them too.
 
 `businessPostalCode` comes from `forretningsadresse.postnummer` with country NO. The separate mailing address is ignored. The client omits the code for deleted units and for business addresses with an FADR annotation. Preserve the four digits including leading zeros.
 

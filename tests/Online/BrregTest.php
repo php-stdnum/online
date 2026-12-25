@@ -150,6 +150,16 @@ it('reads a deleted unit as complete although it no longer reports MVA', functio
         ->and($read()->outcome)->toBe(Outcome::OutOfScope);
 });
 
+// The schema gives a deleted unit no MVA flag. If a reply carries both anyway, neither fact is lost.
+it('keeps the MVA flag of a deleted unit next to its deletion date', function (bool $flag) {
+    $http = new FakeHttp(['organisasjonsnummer' => '987654309', 'organisasjonsform' => ['kode' => 'AS'],
+        'slettedato' => '2024-03-09', 'registrertIMvaregisteret' => $flag]);
+    $unit = (new BrregClient($http->transport()))->lookup(new Organisasjonsnummer('987654309'), true)->value;
+    expect($unit->deletedOn)->toBe('2024-03-09')
+        ->and($unit->vatRegistered)->toBe($flag)
+        ->and($unit->partial)->toBeFalse();
+})->with([true, false]);
+
 // Enhetsregisteret v2, Feilhåndtering (404 without content) and GoneEnhet (410).
 it('separates an unknown Norwegian unit from a removed one and from other errors', function (int $status, string $body, Outcome $expected) {
     $http = new FakeHttp(new Response($status, [], $body));
