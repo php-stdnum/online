@@ -4,7 +4,7 @@
 
 [ANAF's synchronous services](https://static.anaf.ro/static/10/Anaf/Informatii_R/Servicii_web/servicii_sincron.html) include a [v9 POST contract](https://static.anaf.ro/static/10/Anaf/Informatii_R/Servicii_web/doc_WS_V9.txt) for fiscal registers. Use it directly only for an organization already known to be eligible. A validated `Stdnum\RO\Vat` holds the national CUI. Its digits alone cannot distinguish an organization from a sole trader or establish VAT registration. Never submit CNPs or identifiers of individuals.
 
-[Conditions](#conditions-of-use) · [Shared budget](#share-one-budget) · [Recovery](#recover-after-an-interruption) · [Single lookup](#look-up-one-organization) · [Batches](#schedule-batches)
+[Conditions](#conditions-of-use) · [Shared budget](#share-one-budget) · [Unknown waits](#when-the-wait-is-unknown) · [Recovery](#recover-after-an-interruption) · [Single lookup](#look-up-one-organization) · [Batches](#schedule-batches)
 
 ## Conditions of use
 
@@ -44,12 +44,69 @@ A delay in seconds needs no time conversion. An HTTP date requires accurate UTC 
 
 A busy lock returns `LocalThrottle` with a one-second recheck hint. A known wait returns a rounded-up delay. Neither guarantees admission on the next attempt.
 
+### When the wait is unknown
+
+The gate can only respect a wait that reaches the library. If the connection breaks, your HTTP client decides what is left of the reply. We tested the [documented configurations](online-verification.md#configure-an-application-transport) against a local server that answers 429 with a `Retry-After`.
+
+| The connection breaks | Symfony HttpClient 7.4 and 8.2 | Guzzle 7.19 and 8.8 |
+| --- | --- | --- |
+| In the body | `Throttled` with the wait | `TransportError`, status and wait are lost |
+| Before the headers are complete | Usually `TransportError` without a status | `TransportError` without a status |
+
+Guzzle throws an exception in both cases. PSR-18 defines no way to ask it for the headers that had already arrived. It also does not say whether the request left your server. A refused connection can look the same as a reply that never came.
+
+After such a call the gate enforces its one second and then admits the next request. That respects the published rate limit, but ANAF may have asked for more. Pause all scheduled calls after a `TransportError` with a null `httpStatus`, and after `Throttled` with a null `retryAfterSeconds`.
+
+If your application must stay closed in these two cases, wrap the gate. On any other status an unreadable `Retry-After` looks like a missing one, so the next call is still admitted after one second. Use the wrapper in every process that shares the budget.
+
+```php
+<?php
+
+namespace App\Registry;
+
+use Closure;
+use RuntimeException;
+use SensitiveParameter;
+use Stdnum\Online\Anaf\Gate;
+use Stdnum\Online\Outcome;
+use Stdnum\Online\Result;
+
+/** Keeps the budget closed when ANAF may have asked for a wait that never arrived. */
+final readonly class StrictGate implements Gate
+{
+    public function __construct(private Gate $gate)
+    {
+    }
+
+    public function dispatch(#[SensitiveParameter] Closure $send): Result|int|null
+    {
+        return $this->gate->dispatch(static function () use ($send): Result {
+            $result = $send();
+            $noReply = $result->outcome === Outcome::TransportError && $result->httpStatus === null;
+            $noDelay = $result->outcome === Outcome::Throttled && $result->retryAfterSeconds === null;
+            if ($noReply || $noDelay) {
+                // The gate keeps its pending marker when the callback throws.
+                throw new RuntimeException('The wait is unknown.');
+            }
+
+            return $result;
+        });
+    }
+}
+```
+
+With `new StrictGate(new FileGate($budgetFile))` that call returns `GateFailure`, even if it failed before anything was sent. No later call sends a request, in any process or after a restart, until someone completes the [recovery steps](#recover-after-an-interruption).
+
+No gate can see a request that the HTTP client, a proxy or cURL repeats on its own. It counts admissions, not requests on the wire.
+
 ### Stop workers safely
 
 Before a deployment or reload, stop admitting jobs and let active calls finish. Give each HTTP request a finite total timeout. Allow extra time to process the response and save the cooldown.
 
 - For PHP-FPM, allow that whole interval in `process_control_timeout`. If you set `request_terminate_timeout`, allow enough time for the rest of the application request too. A reload during a send can otherwise leave the budget pending.
 - For CLI workers, let a `SIGTERM` handler request shutdown after the current job. Give the supervisor or container enough time before it sends `SIGKILL`.
+- For queue workers, queue the check again with the reported delay after `LocalThrottle` and stop the queue after `GateFailure`. Turn off automatic retries for jobs that may have sent a request. In Laravel `release()` uses up an attempt, so a job with a single try must dispatch a new delayed job instead. Make sure that the queue does not hand out a running job again (`retry_after` in Laravel, the visibility timeout in other queues).
+- In a web request, do not wait for the gate. Show the last answer with its date and let a job ask again.
 - Avoid forking during dispatch. `FileGate` requests close-on-exec where supported. A fork without an exec can still inherit the lock. Other workers receive `LocalThrottle` until the lock is released. Never replace a locked file.
 
 ### Coordinate multiple hosts
@@ -66,6 +123,7 @@ Never retry a transaction that sends a request. Do not retain, defer or suspend 
 | --- | --- | --- |
 | The host restarts between requests | The monotonic clock starts again from zero. The gate cannot tell how long the host was down, so a clock reset can start the full wait again. Repeated resets can extend it further. With no `Retry-After` that is one second. | Nothing. |
 | A worker or the host stops during a request, or the observation clock fails at receipt | The file keeps its pending marker. A failed observation clock raises a sanitized `RuntimeException` even if the failure is transient. With a working clock, later attempts return `GateFailure` even after a restart. | Follow the steps below. |
+| The [strict gate](#when-the-wait-is-unknown) meets an unknown wait | The file keeps its pending marker. No later call sends a request. | Follow the steps below. |
 | The gate cannot save the cooldown after a response | `GateFailure` carries the original `observedAt`, `httpStatus` and any usable `retryAfterSeconds`. It withholds the record. | Stop all callers. Keep the status and delay for recovery. Never resend automatically. |
 | The file is missing, corrupt or unsafe | `GateFailure`. | Find the cause, then follow the steps below. |
 | The provider reports an exceptionally long wait | Later calls return `LocalThrottle`. Values beyond the integer range saturate at `PHP_INT_MAX`, effectively closing the budget. | Stop scheduling calls. Keep the budget closed unless the provider confirms a correction. Apply that correction in step 3 below before recovering the file. |
@@ -78,6 +136,12 @@ Never retry a transaction that sends a request. Do not retain, defer or suspend 
 4. Only when recovery is safe, remove the unusable file, call `FileGate::initialize()` once and restart the workers.
 
 Do not automate these steps or repeat an uncertain request automatically. With a shared coordinator, stop callers on every host and follow the coordinator's recovery procedure under the same conditions.
+
+### If nobody recorded the wait
+
+A worker can die, or a connection can break, just after ANAF asked for a longer wait. Neither the file nor the library can bring that number back. The v9 contract describes no such wait and no upper limit for one. The longest wait in your own records is no limit either, because the next one can be longer. No waiting time is therefore certain to be long enough.
+
+Keep the budget closed while you look for evidence. A log of `json_encode($result)` for each call helps. It holds the outcome, HTTP status, delay and time, and no identifiers. If the wait stays unknown, reopening the budget is a decision for the person who answers for your use of ANAF. Write down the reason. Then send a single request from one worker, and restart the schedule only after a usable reply. Stop the schedule again if ANAF answers 429 or 403.
 
 ## Look up one organization
 

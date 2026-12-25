@@ -152,7 +152,7 @@ $http = new GuzzleHttp\Client([
 $transport = new Stdnum\Online\Transport($http, $factory, $factory);
 ```
 
-Check [handler support for timeouts](https://docs.guzzlephp.org/en/stable/request-options.html) in the deployed stack. Use a cURL handler for connection deadlines. Read timeouts apply to streamed reads only. Enforce a maximum transfer size in the handler or a bounded sink before enabling traffic. The configuration above sets deadlines but does not cap buffering. `decode_content` is false because these requests ask for no compression. If you enable transparent decompression, bound the decoded size too. Do not add retry, redirect, tracking or credential middleware. Confirm institutional scope outside the library even on routes without an explicit confirmation argument.
+Check [handler support for timeouts](https://docs.guzzlephp.org/en/stable/request-options.html) in the deployed stack. Use a cURL handler for connection deadlines. Read timeouts apply to streamed reads only. Enforce a maximum transfer size in the handler or a bounded sink before enabling traffic. The configuration above sets deadlines but does not cap buffering. `decode_content` is false because these requests ask for no compression. If you enable transparent decompression, bound the decoded size too. Do not add retry, redirect, tracking or credential middleware. If a reply breaks off in its body, Guzzle throws. The result is then a `TransportError` without status or delay, even if the service had sent a `Retry-After`. The Symfony client below keeps both. This matters most for [ANAF](online-anaf.md#when-the-wait-is-unknown). Confirm institutional scope outside the library even on routes without an explicit confirmation argument.
 
 #### Symfony HttpClient
 

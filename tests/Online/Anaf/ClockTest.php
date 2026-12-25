@@ -31,10 +31,10 @@ afterEach(function () {
 
 // Every observation comes from a new process. Only the monotonic ticks and HTTP are simulated.
 // Each tuple starts with the actual number of sends and reads of the observation clock.
-function anafAttempt(string $file, string $method, int $tick, string $scenario = 'success', string $header = '45'): array
+function anafAttempt(string $file, string $method, int $tick, string $scenario = 'success', string $header = '45', bool $strict = false): array
 {
     $child = new ChildProcess(
-        [PHP_BINARY, __DIR__.'/budget-worker.php', $file, $method, (string) $tick, $scenario, $header],
+        [PHP_BINARY, __DIR__.'/budget-worker.php', $file, $method, (string) $tick, $scenario, $header, $strict ? 'strict' : ''],
         hrtime(true) + 10_000_000_000,
     );
     try {
@@ -211,8 +211,31 @@ it('refuses a budget outside the paths allowed to PHP without printing its path'
     $allowed = implode(PATH_SEPARATOR, [$package.'/src', $package.'/tests', $package.'/vendor', $core]);
     $command = [
         PHP_BINARY, '-d', 'open_basedir='.$allowed, '-d', 'display_errors=1', '-d', 'error_reporting=-1',
-        __DIR__.'/budget-worker.php', $this->file, 'lookup', (string) PHP_INT_MAX, 'success', '',
+        __DIR__.'/budget-worker.php', $this->file, 'lookup', (string) PHP_INT_MAX, 'success', '', '',
     ];
     exec(implode(' ', array_map(escapeshellarg(...), $command)).' 2>&1', $output, $exit);
     expect($output)->toBe(['[0,1,"GateFailure",null]'])->and($exit)->toBe(0);
 });
+
+// StrictGate comes from the guide. PSR-18 has no status or header for a call that ends in an exception.
+it('stays closed for every process after a strict call with an unknown wait', function (string $scenario) {
+    expect(anafAttempt($this->file, 'lookup', 0, $scenario, 'soon', strict: true))->toBe([1, 1, 'GateFailure', null])
+        ->and(file_get_contents($this->file))->toBe('pending')
+        ->and(anafAttempt($this->file, 'batch', PHP_INT_MAX, strict: true))->toBe([0, 1, 'GateFailure', null])
+        ->and(anafAttempt($this->file, 'lookup', PHP_INT_MAX))->toBe([0, 1, 'GateFailure', null]);
+    unlink($this->file);
+    expect(FileGate::initialize($this->file))->toBeTrue()
+        ->and(anafAttempt($this->file, 'lookup', 0, strict: true))->toBe([1, 1, 'NotFound', null]);
+})->with(['no reply' => 'exception', 'no usable delay' => 'throttled']);
+
+it('reopens after a strict call with a known wait', function (string $scenario, string $header, string $outcome, ?int $delay) {
+    $wait = ($delay ?? 1) * 1_000_000_000;
+    expect(anafAttempt($this->file, 'lookup', 0, $scenario, $header, strict: true))->toBe([1, 1, $outcome, $delay])
+        ->and(anafAttempt($this->file, 'lookup', $wait - 1, strict: true))->toBe([0, 1, 'LocalThrottle', 1])
+        ->and(anafAttempt($this->file, 'lookup', $wait, strict: true))->toBe([1, 1, 'NotFound', null]);
+})->with([
+    'reply' => ['success', '', 'NotFound', null],
+    'throttled' => ['throttled', '45', 'Throttled', 45],
+    'throttled with a broken body' => ['broken', '45', 'Throttled', 45],
+    'accepted with a broken body' => ['cut', '', 'TransportError', null],
+]);

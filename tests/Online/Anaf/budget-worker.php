@@ -17,10 +17,11 @@ use Stdnum\Tests\Online\FakeHttp;
 
 require dirname(__DIR__, 3).'/vendor/autoload.php';
 
-[, $path, $method, $tick, $scenario, $header] = $argv;
+[, $path, $method, $tick, $scenario, $header, $strict] = $argv;
 $http = new FakeHttp(match ($scenario) {
     'success' => ['found' => [], 'notFound' => [19]],
     'exception' => new RuntimeException('PRIVATE'),
+    'cut' => new Response(200, [], new FailingStream()),
     'repeated' => new Response(429, ['Retry-After' => ['3', $header]]),
     default => new Response(429, ['Retry-After' => $header], $scenario === 'broken' ? new FailingStream() : ''),
 });
@@ -35,6 +36,9 @@ $clock = static function () use (&$reads, $scenario): DateTimeImmutable {
 };
 $factory = new Psr17Factory();
 $gate = new FileGate($path, static fn () => (int) $tick);
+if ($strict !== '') {
+    $gate = (require __DIR__.'/strict-gate.php')($gate);
+}
 $client = new AnafClient(new Transport($http, $factory, $factory, $clock), $gate);
 try {
     $id = new Vat('19');

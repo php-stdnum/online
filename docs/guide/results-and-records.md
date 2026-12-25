@@ -19,7 +19,7 @@ Every lookup has an `outcome`. A direct check that ends as `Undetermined` gives 
 | `Throttled` | The service is limiting requests. | Wait at least `retryAfterSeconds`. If it is null, choose a longer pause. |
 | `Unavailable` | The service was down or its reply could not be read. | Try again later. |
 | `Timeout` | VIES reported a timeout. | Try again later. |
-| `TransportError` | The HTTP client failed before a usable reply arrived. | Check your HTTP client, then try again later. |
+| `TransportError` | The HTTP client failed before a usable reply arrived. The service may still have received the request. | Check your HTTP client, then try again later. For ANAF, read [unknown waits](online-anaf.md#when-the-wait-is-unknown) first. |
 | `Redirect` | The service answered with a redirect. The library did not follow it. | Look for an update of this package. |
 | `TooLarge` | The reply exceeded the size limit of the client. | Do not repeat the call. |
 | `Discontinued` | The provider closed the service for good. No client in this release returns it. | Stop scheduling calls. |

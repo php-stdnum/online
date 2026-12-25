@@ -16,17 +16,17 @@ use Stdnum\Tests\Online\FakeHttp;
 
 /**
  * Release all workers at once. The admitted worker stays in flight until every
- * other worker has answered. Returns its send interval, or null when it is killed.
+ * other worker has answered. Returns its send interval, or null when it does not finish.
  *
  * @return array{int, int}|null
  */
-function anafWave(string $file, int $count, bool $kill = false): ?array
+function anafWave(string $file, int $count, string $end = 'finish', bool $strict = false): ?array
 {
     $workers = [];
     $deadline = hrtime(true) + 30_000_000_000;
     try {
         for ($i = 0; $i < $count; $i++) {
-            $workers[] = new ChildProcess([PHP_BINARY, __DIR__.'/worker.php', $file, $i % 2 ? 'batch' : 'single'], $deadline);
+            $workers[] = new ChildProcess([PHP_BINARY, __DIR__.'/worker.php', $file, $i % 2 ? 'batch' : 'single', $strict ? 'strict' : ''], $deadline);
         }
         foreach ($workers as $worker) {
             expect($worker->line())->toBe('ready');
@@ -44,12 +44,12 @@ function anafWave(string $file, int $count, bool $kill = false): ?array
             }
         }
         expect($admitted)->toHaveCount(1);
-        if ($kill) {
+        if ($end === 'kill') {
             return null;
         }
-        $admitted[0]->send('finish');
+        $admitted[0]->send($end);
         [$outcome, $interval] = json_decode($admitted[0]->line(), true, flags: JSON_THROW_ON_ERROR);
-        expect($outcome)->toBeIn(['found', 'not_found']);
+        expect($outcome)->toBeIn($end === 'break' ? ['gate_failure'] : ['found', 'not_found']);
         foreach ($workers as $worker) {
             $worker->finish();
         }
@@ -114,9 +114,18 @@ it('admits only one of four concurrent workers and enforces the cooldown after t
 });
 
 it('stays closed after a worker dies while its request is in flight', function () {
-    expect(anafWave($this->file, 2, kill: true))->toBeNull()
+    expect(anafWave($this->file, 2, 'kill'))->toBeNull()
         ->and(file_get_contents($this->file))->toBe('pending');
     usleep(1_010_000);
+    $http = new FakeHttp();
+    $client = new AnafClient($http->transport(), new FileGate($this->file));
+    expect($client->lookup(new Vat('19'), '2024-02-29', true)->outcome)->toBe(Outcome::GateFailure)
+        ->and($http->requests)->toBe([]);
+});
+
+it('stops the other processes when a strict call breaks off', function () {
+    expect(anafWave($this->file, 3, 'break', strict: true))->toBeNull()
+        ->and(file_get_contents($this->file))->toBe('pending');
     $http = new FakeHttp();
     $client = new AnafClient($http->transport(), new FileGate($this->file));
     expect($client->lookup(new Vat('19'), '2024-02-29', true)->outcome)->toBe(Outcome::GateFailure)
