@@ -93,10 +93,8 @@ Supply a dedicated PSR-18 client without credentials, a PSR-17 request factory a
 The following fragment assumes your application already has `$httpClient`, `$requestFactory` and `$streamFactory`. You can also construct them as shown below.
 
 ```php
-use Stdnum\Online\Transport;
-
 // Supply a fake HTTP client when trying the examples in these guides.
-$transport = new Transport($httpClient, $requestFactory, $streamFactory);
+$transport = new \Stdnum\Online\Transport($httpClient, $requestFactory, $streamFactory);
 ```
 
 Configure TLS verification, finite connection and total timeouts, streaming or bounded buffering, no credentials or cookies, **no redirects and no automatic retries**. PSR-18 alone guarantees none of these policies.
@@ -137,8 +135,8 @@ composer require "php-stdnum/online:^0.1" "ext-curl:*" "guzzlehttp/guzzle:^7.10 
 ```
 
 ```php
-$factory = new GuzzleHttp\Psr7\HttpFactory();
-$http = new GuzzleHttp\Client([
+$factory = new \GuzzleHttp\Psr7\HttpFactory();
+$http = new \GuzzleHttp\Client([
     'verify' => true,
     'connect_timeout' => 2.0,
     'timeout' => 5.0,
@@ -149,7 +147,7 @@ $http = new GuzzleHttp\Client([
     'decode_content' => false,
     'curl' => [CURLOPT_FRESH_CONNECT => true, CURLOPT_FORBID_REUSE => true],
 ]);
-$transport = new Stdnum\Online\Transport($http, $factory, $factory);
+$transport = new \Stdnum\Online\Transport($http, $factory, $factory);
 ```
 
 Check [handler support for timeouts](https://docs.guzzlephp.org/en/stable/request-options.html) in the deployed stack. Use a cURL handler for connection deadlines. Read timeouts apply to streamed reads only. Enforce a maximum transfer size in the handler or a bounded sink before enabling traffic. The configuration above sets deadlines but does not cap buffering. `decode_content` is false because these requests ask for no compression. If you enable transparent decompression, bound the decoded size too. Do not add retry, redirect, tracking or credential middleware. If a reply breaks off in its body, Guzzle throws. The result is then a `TransportError` without status or delay, even if the service had sent a `Retry-After`. The Symfony client below keeps both. This matters most for [ANAF](online-anaf.md#when-the-wait-is-unknown). Confirm institutional scope outside the library even on routes without an explicit confirmation argument.
@@ -163,15 +161,15 @@ composer require "php-stdnum/online:^0.1" "ext-curl:*" "symfony/http-client:^7.4
 ```
 
 ```php
-$factory = new Nyholm\Psr7\Factory\Psr17Factory();
-$client = Symfony\Component\HttpClient\HttpClient::create([
+$factory = new \Nyholm\Psr7\Factory\Psr17Factory();
+$client = \Symfony\Component\HttpClient\HttpClient::create([
     'timeout' => 2.0,
     'max_duration' => 5.0,
     'max_redirects' => 0,
     'extra' => ['curl' => [CURLOPT_FRESH_CONNECT => true, CURLOPT_FORBID_REUSE => true]],
 ]);
-$http = new Symfony\Component\HttpClient\Psr18Client($client, $factory, $factory);
-$transport = new Stdnum\Online\Transport($http, $factory, $factory);
+$http = new \Symfony\Component\HttpClient\Psr18Client($client, $factory, $factory);
+$transport = new \Stdnum\Online\Transport($http, $factory, $factory);
 ```
 
 Here `timeout` limits inactivity and `max_duration` limits the whole request. Keep `max_redirects` at zero. With automatic redirects, the underlying client can send an identifier or a contact header to another URL before the library sees the response. Leave TLS verification enabled. Set transfer and memory limits appropriate to the handler and the application.

@@ -33,15 +33,15 @@ The two clients can coexist. These fragments assume `$http` is a PSR-18 client w
 ### Previous application code
 
 ```php
-$old = new Stdnum\Vies\Vies($http, $factory, $cache, $secret);
+$old = new \Stdnum\Vies\Vies($http, $factory, $cache, $secret);
 $status = $old->verify($vat)->status;
 ```
 
 ### New application code
 
 ```php
-$transport = new Stdnum\Online\Transport($http, $factory);
-$client = new Stdnum\Online\Vies\ViesClient(
+$transport = new \Stdnum\Online\Transport($http, $factory);
+$client = new \Stdnum\Online\Vies\ViesClient(
     $transport,
     cache: $cache,
     cacheKeySecret: $secret,
@@ -53,8 +53,8 @@ $client = new Stdnum\Online\Vies\ViesClient(
 $result = $client->verify($vat);
 $verdict = $result->verdict;
 $decision = match ($verdict) {
-    Stdnum\Online\VerificationVerdict::Positive => 'Confirmed',
-    Stdnum\Online\VerificationVerdict::Negative => 'Review registration',
+    \Stdnum\Online\VerificationVerdict::Positive => 'Confirmed',
+    \Stdnum\Online\VerificationVerdict::Negative => 'Review registration',
     default => 'Pending',
 };
 ```

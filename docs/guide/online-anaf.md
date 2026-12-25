@@ -26,11 +26,9 @@ Treat all v9 users of the operational client as one budget across tenants, proce
 For one Unix host, provision one persistent file outside the web root on a local filesystem with reliable exclusive `flock`, `fsync` and a shared monotonic clock. Use an absolute, resolved path inside a private directory (mode 0700) owned by the application account. A symbolic link anywhere in the path is refused, so resolve the directory with `realpath()` first. Create it under the same account that runs the application. Use one persistent host directory shared by all containers on that host. A file in each container or each release directory creates independent budgets. Run this **once at installation**, with `$budgetFile` set by deployment configuration. Omit the optional second argument of `FileGate` in applications. It supplies a clock for tests.
 
 ```php
-use Stdnum\Online\Anaf\FileGate;
-
-$created = FileGate::initialize($budgetFile);
+$created = \Stdnum\Online\Anaf\FileGate::initialize($budgetFile);
 if (!$created) {
-    throw new RuntimeException('Cannot initialize a new ANAF budget.');
+    throw new \RuntimeException('Cannot initialize a new ANAF budget.');
 }
 ```
 
@@ -200,15 +198,10 @@ Observations through 23 December 2026 covered single institutions and a batch of
 Reuse the `$anaf` client above in a later job. For a local example, queue a simulated batch reply and wait for the gate to admit a new call.
 
 ```php
-use Stdnum\Online\Outcome;
-use Stdnum\RO\Vat;
-
 // Run in a later scheduled job using the same gate.
-$companies = [new Vat('19'), new Vat('4916')];
+$companies = [new \Stdnum\RO\Vat('19'), new \Stdnum\RO\Vat('4916')];
 $batch = $anaf->batch($companies, '2024-02-29', institutional: true);
-if ($batch->outcome === Outcome::LocalThrottle || $batch->outcome === Outcome::Throttled) {
-    $delay = $batch->retryAfterSeconds;
-}
+$delay = $batch->retryAfterSeconds;
 foreach ($batch->value?->items ?? [] as $item) {
     $observation = [$item->cui, $item->outcome, $item->record?->vat];
 }

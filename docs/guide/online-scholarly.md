@@ -100,12 +100,12 @@ The client identifies itself as `php-stdnum` and sends no contact address. Cross
 To include a contact, replace the example address with an approved application mailbox. Wrap the PSR-18 `$httpClient` from the [transport setup](online-verification.md#configure-an-explicit-client) before constructing `$transport`. Use the same PSR-17 `$requestFactory` and `$streamFactory`. To try this offline, set `$httpClient = new FakeHttp();` and `$requestFactory = $streamFactory = $factory;` after the offline setup.
 
 ```php
-$identified = new class ($httpClient) implements Psr\Http\Client\ClientInterface {
-    public function __construct(private Psr\Http\Client\ClientInterface $inner)
+$identified = new class ($httpClient) implements \Psr\Http\Client\ClientInterface {
+    public function __construct(private \Psr\Http\Client\ClientInterface $inner)
     {
     }
 
-    public function sendRequest(#[SensitiveParameter] Psr\Http\Message\RequestInterface $request): Psr\Http\Message\ResponseInterface
+    public function sendRequest(#[\SensitiveParameter] \Psr\Http\Message\RequestInterface $request): \Psr\Http\Message\ResponseInterface
     {
         if ($request->getUri()->getHost() === 'api.crossref.org') {
             $request = $request->withHeader('User-Agent', 'ExampleApp/1.0 (mailto:ops@example.test)');
@@ -114,17 +114,16 @@ $identified = new class ($httpClient) implements Psr\Http\Client\ClientInterface
         return $this->inner->sendRequest($request);
     }
 };
-$transport = new Stdnum\Online\Transport($identified, $requestFactory, $streamFactory);
+$transport = new \Stdnum\Online\Transport($identified, $requestFactory, $streamFactory);
 ```
 
 ## DataCite
 
 ```php
-use Stdnum\Global\Doi;
 use Stdnum\Online\DataCite\DataCiteClient;
 use Stdnum\Online\DataCite\VersionRole;
 
-$result = (new DataCiteClient($transport))->lookup(new Doi('10.1234/example'));
+$result = (new DataCiteClient($transport))->lookup(new \Stdnum\Global\Doi('10.1234/example'));
 $publisher = $result->value?->publisherRor;
 $containers = $result->value?->containers;
 $otherRelations = $result->value?->otherDoiRelations;
@@ -159,11 +158,10 @@ This client reads the API only. It never reads DataCite web pages or the linked 
 ## DOI Foundation
 
 ```php
-use Stdnum\Global\Doi;
 use Stdnum\Online\DoiFoundation\DoiFoundationClient;
 
 $foundation = new DoiFoundationClient($transport);
-$agency = $foundation->agency(new Doi('10.1234/example'));
+$agency = $foundation->agency(new \Stdnum\Global\Doi('10.1234/example'));
 $name = $agency->value?->name;
 ```
 
