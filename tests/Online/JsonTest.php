@@ -56,3 +56,26 @@ it('bounds named members across JSON objects before decoding', function (int $pa
     [40_000, Outcome::Found],
     [40_001, Outcome::TooLarge],
 ]);
+
+it('bounds the members of one object and leaves long lists alone', function (string $body, Outcome $expected) {
+    $http = new FakeHttp($body);
+    $result = $http->transport()->jsonList('example', 'https://example.invalid/', fn (array $rows) => $rows[0], 1048576);
+    expect($result->outcome)->toBe($expected);
+})->with(function () {
+    $object = static fn (int $count, string $name = '"n%d"', string $value = '0'): string => '{'.implode(',', array_map(
+        static fn (int $i): string => sprintf($name, $i).':'.$value,
+        range(1, $count),
+    )).'}';
+
+    yield '999 members' => ['['.$object(999).']', Outcome::Found];
+    yield '1,000 members' => ['['.$object(1_000).']', Outcome::Found];
+    yield '1,001 members' => ['['.$object(1_001).']', Outcome::TooLarge];
+    yield '1,001 escaped names' => ['['.$object(1_001, '"\\u006e%d"').']', Outcome::TooLarge];
+    yield '1,001 numeric names' => ['['.$object(1_001, '"%d"').']', Outcome::TooLarge];
+    yield 'full objects side by side' => ['['.$object(1_000).','.$object(1_000).']', Outcome::Found];
+    // Each inner object returns to the count of the outer one.
+    yield 'objects inside a full object' => ['['.$object(1_000, value: '{"a":1,"b":2}').']', Outcome::Found];
+    yield 'objects inside an excessive object' => ['['.$object(1_001, value: '{"a":1}').']', Outcome::TooLarge];
+    yield 'excessive object inside a small one' => ['[{"a":{"b":'.$object(1_001).'}}]', Outcome::TooLarge];
+    yield 'long list of small objects' => ['['.str_repeat('{"a":1,"b":2},', 20_000).'{}]', Outcome::Found];
+});

@@ -148,6 +148,7 @@ it('counts failures and shares the cooldown through fresh workers and batch call
     [new Response(429, ['Retry-After' => '45']),45,'Throttled'],
     [new Response(503, ['Retry-After' => 'Mon, 15 Jun 2026 12:00:12 GMT']),12,'Unavailable'],
     [new Response(429, ['Retry-After' => '0']),1,'Throttled'],
+    [new Response(200, ['Retry-After' => '9'], '{"'.implode('":0,"', range(1, 1_001)).'":0}'),9,'TooLarge'],
 ]);
 
 it('fails closed on a busy lock, torn state or missing file', function () {

@@ -184,7 +184,7 @@ The library checks the integrity signals exposed by the HTTP implementation. Eac
 | --- | --- |
 | A body over the size limit | `TooLarge` |
 | A `Content-Length` that does not match, a body that is still compressed, or a read that stalls | `Unavailable` |
-| JSON with more than 100,000 objects and arrays, 80,000 members or 200,000 commas | `TooLarge` |
+| JSON with more than 100,000 objects and arrays, 80,000 members or 200,000 commas in total, or more than 1,000 members in one object | `TooLarge` |
 | JSON that repeats a member name within one object | `Malformed` |
 | HTTP 3xx | `Redirect` |
 | HTTP 401 or 403 | `AccessDenied` |

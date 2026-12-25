@@ -20,6 +20,9 @@ final class Json
     private const MAX_SEPARATORS = 200_000;
     // Many populated objects can exhaust a 64 MiB process within both caps.
     private const MAX_MEMBERS = 80_000;
+    // Names can be chosen to collide in a PHP hash table. Each insertion then walks
+    // through the earlier ones, so a single object needs a cap of its own.
+    private const MAX_NAMES = 1_000;
 
     /** @param int<1, 64> $depth */
     public static function decode(#[SensitiveParameter] string $bytes, int $depth = 64): mixed
@@ -59,17 +62,15 @@ final class Json
                     continue;
                 }
 
-                if (++$members > self::MAX_MEMBERS) {
+                $object = count($objects) - 1;
+                if (++$members > self::MAX_MEMBERS || count($objects[$object]) === self::MAX_NAMES) {
                     return Outcome::TooLarge;
                 }
                 $name = json_decode(substr($bytes, $start, $i - $start + 1));
-                $object = count($objects) - 1;
-                // A prefix keeps decimal names as strings. PHP otherwise indexes
-                // them as integers, which can cluster in a single hash bucket.
-                if (! is_string($name) || isset($objects[$object]['.'.$name])) {
+                if (! is_string($name) || isset($objects[$object][$name])) {
                     return Outcome::Malformed;
                 }
-                $objects[$object]['.'.$name] = true;
+                $objects[$object][$name] = true;
             }
         }
 
