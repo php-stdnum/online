@@ -18,6 +18,8 @@ Run [vies-example.php](vies-example.php) after `composer install` in this checko
 
 The client uses the REST endpoint behind the VIES website. The Commission’s contracted interface is SOAP. The REST response can change. On a cache miss the library calls the PSR-18 client at most once. The HTTP implementation may retransmit the GET. The library reads up to 65,536 bytes plus one byte to detect overflow. Set limits on buffering and decompression in the HTTP handler too.
 
+We have tested this client with simulated replies only, never against the live service. Before you rely on it, check one of your own partners whose registration you already know.
+
 A contradictory label, mismatched echo, duplicate JSON key, failed operation, incomplete stream, redirect or oversized reply cannot establish registration. HTTP 429 or a recognized concurrency code in `userError` gives `Throttled`. A failed action or a nonempty `errorWrappers` list gives `Unavailable` even if it mentions a quota. A reply can include a retry delay even on success.
 
 ## Migrate from core v0.5.1
