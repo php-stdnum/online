@@ -64,6 +64,22 @@ Read `verdict` and keep `Undetermined` pending. A negative answer applies only t
 | `RorClient::lookup()` | `Ror\Organization` | `ror`, `status`, `lastModified`, `isnis`, `preferredIsni`, `relationships`, `partial` |
 | `RorClient::byIsni()` | `Ror\Matches` | `isni`, `matches`, `totalCandidates`, `nextPage`, `partial` |
 
+Some properties hold a list of entries. The names below are relative to `Stdnum\Online`.
+
+| Property | Class of each entry | Its properties |
+| --- | --- | --- |
+| `Anaf\Batch::$items` | `Anaf\Entry` | `cui`, `outcome`, `record` |
+| `Crossref\Works::$works`, `Crossref\IsbnWorks::$works` | `Crossref\Work` | As for `work()` above |
+| `Crossref\Work::$serials`, `Crossref\Journal::$serials` | `Crossref\Serial` | `issn`, `medium` |
+| `DataCite\FindableRecord::$versions` | `DataCite\VersionLink` | `role` as `DataCite\VersionRole`, `target` |
+| `DataCite\FindableRecord::$containers` | `DataCite\ContainerLink` | `role` as `DataCite\ContainerRole`, `target` |
+| `GeoFrance\Communes::$communes` | `GeoFrance\Commune` | `code`, `name` |
+| `Prh\Company::$vatEntries` | `Prh\VatEntry` | `role` as [`Prh\VatRole`](#finnish-vat-entries), `start`, `end` |
+| `Ror\Organization::$relationships` | `Ror\Relationship` | `role` as `Ror\Role`, `target` |
+| `Ror\Matches::$matches` | `Ror\Organization` | As for `lookup()` above |
+
+The `status` of a ROR record is a `Ror\Status`, and the `status` of a KAS record is a `Kas\VatStatus`. CRO and Companies House give the text that the register reported.
+
 KAS returns `NotFound` for code B on the requested date. Code N describes a record without registration and still returns `Found`. A French VAT list that was requested and explicitly empty is distinct from an unrequested list. A missing DataCite relationship count is unknown, even when other fields are usable.
 
 ## Finnish VAT entries
