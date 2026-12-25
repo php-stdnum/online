@@ -6,7 +6,7 @@ Every lookup has an `outcome`. A direct check that ends as `Undetermined` gives 
 
 | Outcome | What happened | What to do |
 | --- | --- | --- |
-| `Found` | The service returned a matching record. | Read `value`. A field can still be false, null or incomplete. |
+| `Found` | The service returned a matching record. `works()`, `worksByIsbn()` and `byIsni()` return a page of results instead, and an ANAF batch returns one entry for each number. | Read `value`. A field can still be false, null or incomplete. A page can be empty, and each entry of a batch has its own outcome. |
 | `NotFound` | The service reported no match for this query. | Treat it as the answer of this service only. |
 | `Removed` | The register withdrew the record. Brønnøysund only. | Delete your copy too, as the register asks. |
 | `Unknown` | The service answered without settling the question. | Keep the question open. |

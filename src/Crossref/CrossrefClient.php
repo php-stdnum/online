@@ -134,7 +134,11 @@ final readonly class CrossrefClient
         );
     }
 
-    /** @return Result<Works> */
+    /**
+     * List one page of works that report this ISSN. A Found page can be empty.
+     *
+     * @return Result<Works>
+     */
     public function works(#[SensitiveParameter] Issn $issn, #[SensitiveParameter] ?string $cursor = null): Result
     {
         return $this->search(
@@ -147,6 +151,7 @@ final readonly class CrossrefClient
     /**
      * Search the ISBN metadata of works, including chapters that inherit a book ISBN.
      * Each retained work must explicitly report the same ISBN at the same length.
+     * A Found page can be empty.
      *
      * @return Result<IsbnWorks>
      *

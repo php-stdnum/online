@@ -6,9 +6,16 @@ declare(strict_types=1);
  * SPDX-License-Identifier: MIT
  */
 
+use Stdnum\Global\Isbn13;
+use Stdnum\Global\Isni;
+use Stdnum\Global\Issn;
 use Stdnum\Global\Ror;
+use Stdnum\Online\Crossref\CrossrefClient;
 use Stdnum\Online\Outcome;
 use Stdnum\Online\Result;
+use Stdnum\Online\Ror\RorClient;
+use Stdnum\Online\Transport;
+use Stdnum\Tests\Online\FakeHttp;
 
 it('encodes the same five diagnostic fields for every outcome and never the value', function (Outcome $outcome) {
     $value = $outcome === Outcome::Found ? (object) ['key' => 'PRIVATE'] : null;
@@ -52,6 +59,22 @@ it('refuses contradictory results without repeating their content', function (Ou
     'miss with a value' => [Outcome::NotFound, (object) ['PRIVATE' => true], null],
     'found without a value' => [Outcome::Found, null, null],
     'negative delay' => [Outcome::Throttled, null, -1],
+]);
+
+// A page answers the query even when no result matches, so its emptiness is not a NotFound.
+it('returns an empty page as Found', function (Closure $query, string $list) {
+    $result = $query((new FakeHttp([
+        'number_of_results' => 0, 'items' => [],
+        'status' => 'ok', 'message-type' => 'work-list', 'message' => ['total-results' => 0, 'items' => []],
+    ]))->transport());
+    expect($result->outcome)->toBe(Outcome::Found)
+        ->and($result->value->{$list})->toBe([])
+        ->and($result->value->totalCandidates)->toBe(0)
+        ->and($result->value->partial)->toBeFalse();
+})->with([
+    'works()' => [static fn (Transport $transport) => (new CrossrefClient($transport))->works(new Issn('0000-0027')), 'works'],
+    'worksByIsbn()' => [static fn (Transport $transport) => (new CrossrefClient($transport))->worksByIsbn(new Isbn13('9780000000064')), 'works'],
+    'byIsni()' => [static fn (Transport $transport) => (new RorClient($transport))->byIsni(new Isni('0000000000000028'), institutional: true), 'matches'],
 ]);
 
 // Encoding the value itself is an explicit choice of the application.

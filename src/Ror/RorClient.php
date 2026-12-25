@@ -74,6 +74,7 @@ final readonly class RorClient
 
     /**
      * Only query an ISNI already known by the caller to identify an institution.
+     * A Found page can be empty.
      *
      * @param bool $institutional Pass true only for a known organization. False returns OutOfScope without sending a request.
      * @return Result<Matches>

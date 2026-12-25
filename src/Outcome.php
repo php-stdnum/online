@@ -11,7 +11,10 @@ namespace Stdnum\Online;
 /** What one explicit operation established. The text values are stable for storage and JSON. */
 enum Outcome: string
 {
-    /** The service returned a matching record. Only this outcome carries a value. */
+    /**
+     * The service returned a matching record, a page of results or a batch. A page can be empty and
+     * each entry of a batch has its own outcome. Only this outcome carries a value.
+     */
     case Found = 'found';
     /** The provider answered without settling the question. */
     case Unknown = 'unknown';
