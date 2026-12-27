@@ -6,39 +6,65 @@ declare(strict_types=1);
  * SPDX-License-Identifier: MIT
  */
 
-// Pest can exit successfully for a risky test. Require independent evidence from both reports.
-[$program, $report, $output] = $argv;
+// Pest can exit successfully for a risky, skipped or incomplete test, whatever phpunit.xml asks for.
+if ($argc !== 4) {
+    throw new RuntimeException('Expected a JUnit report, a runner log and a test list.');
+}
+[$program, $report, $output, $list] = $argv;
 $xml = simplexml_load_file($report, options: LIBXML_NONET);
-if ($xml === false || $xml->getName() !== 'testsuites' || count($xml->testsuite) !== 1) {
+if ($xml === false || $xml->getName() !== 'testsuites' || count($xml->testsuite) !== 1 || count($xml->children()) !== 1) {
     throw new RuntimeException('Expected one complete JUnit report.');
 }
 
-$suite = $xml->testsuite[0];
-$cases = $suite->xpath('.//testcase');
-if (! $cases || count($cases) !== (int) $suite['tests']) {
-    throw new RuntimeException('Missing or inconsistent test count.');
-}
-
-$assertions = 0;
-foreach ($cases as $case) {
+$names = [];
+foreach ($xml->xpath('//testcase') as $case) {
     $count = (string) $case['assertions'];
-    if (! ctype_digit($count) || (int) $count === 0 || count($case->children()) > 0) {
-        throw new RuntimeException('Incomplete, failed or risky test: '.$case['class'].'::'.$case['name']);
+    $name = $case['class'].'::'.$case['name'];
+    if (trim((string) $case['class']) === '' || trim((string) $case['name']) === ''
+        || ! ctype_digit($count) || (int) $count === 0 || count($case->children()) > 0) {
+        throw new RuntimeException('Invalid, failed, skipped, incomplete or risky test: '.$name);
     }
-    $assertions += (int) $count;
+    if (isset($names[$name])) {
+        throw new RuntimeException('Two tests share a name, so a failure would not tell them apart: '.$name);
+    }
+    $names[$name] = (string) $case['file'];
 }
 
-foreach (['errors', 'failures', 'skipped', 'warnings', 'risky', 'incomplete'] as $problem) {
-    if ((int) $suite[$problem] !== 0) {
-        throw new RuntimeException('Unexpected JUnit count for '.$problem);
+foreach ($xml->xpath('//testsuite') as $suite) {
+    $cases = $suite->xpath('.//testcase');
+    $assertions = 0;
+    foreach ($cases as $case) {
+        $assertions += (int) $case['assertions'];
+    }
+    if (! $cases || ! isset($suite['errors'], $suite['failures'], $suite['skipped'])
+        || (string) $suite['tests'] !== (string) count($cases)
+        || (string) $suite['assertions'] !== (string) $assertions
+        || count($suite->children()) !== count($suite->testsuite) + count($suite->testcase)) {
+        throw new RuntimeException('Missing or inconsistent suite totals.');
+    }
+    foreach (['errors', 'failures', 'skipped', 'warnings', 'risky', 'incomplete'] as $problem) {
+        if (isset($suite[$problem]) && (string) $suite[$problem] !== '0') {
+            throw new RuntimeException('Unexpected JUnit count for '.$problem);
+        }
     }
 }
 
+$expected = json_decode(file_get_contents($list), true, flags: JSON_THROW_ON_ERROR);
+$root = dirname(__DIR__);
+if ($expected['root'] !== $root || ! is_file($root.'/composer.lock') || $expected['lock'] !== hash_file('sha256', $root.'/composer.lock')) {
+    throw new RuntimeException('Different source directory or dependency lock.');
+}
+ksort($expected['cases']);
+ksort($names);
+if ($names !== $expected['cases']) {
+    throw new RuntimeException('The JUnit cases or files differ from the discovered suite.');
+}
+
+$summary = '/^\s*Tests:\s+(\d+) passed \((\d+) assertions?\)\s*$/m';
 $log = preg_replace('/\x1b\[[0-9;]*[a-zA-Z]/', '', file_get_contents($output));
-if ($assertions !== (int) $suite['assertions']
-    || preg_match_all('/^\s*Tests:\s+(\d+) passed \((\d+) assertions?\)\s*$/m', $log, $matches) !== 1
-    || (int) $matches[1][0] !== count($cases)
-    || (int) $matches[2][0] !== $assertions
-    || preg_match('/\b(warnings?|deprecated|deprecations?|incomplete|skipped|risky|notices?)\b/i', $log)) {
-    throw new RuntimeException('The Pest summary and JUnit report must agree and contain no diagnostics.');
+if (preg_match_all($summary, $log, $matches, PREG_SET_ORDER) !== 1
+    || (int) $matches[0][1] !== count($names)
+    || (int) $matches[0][2] !== (int) $xml->testsuite[0]['assertions']
+    || preg_match('/\b(warnings?|deprecated|deprecations?|incomplete|skipped|risky|notices?|errors?|failures?|failed)\b/i', $log)) {
+    throw new RuntimeException('The printed summary and JUnit report must agree and contain no diagnostics.');
 }
