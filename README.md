@@ -46,7 +46,7 @@ use Stdnum\Online\VerificationVerdict;
 use Stdnum\Online\Vies\ViesClient;
 
 $http = new class implements ClientInterface {
-    public function sendRequest(#[SensitiveParameter] RequestInterface $request): ResponseInterface
+    public function sendRequest(#[\SensitiveParameter] RequestInterface $request): ResponseInterface
     {
         return new Response(503);
     }

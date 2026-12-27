@@ -104,6 +104,8 @@ By default there is no cache and the result carries no trader details. To cache 
 
 The positive `ttl` defaults to 86,400 seconds. `negativeTtl` defaults to zero. A zero lifetime disables storage of that verdict. Negative lifetimes are invalid. An inconclusive answer is never cached.
 
+Pass actual booleans. A caller without strict scalar types can turn the configuration string `"false"` into `true`, enabling disclosure or persistence of a trader’s name and address. Validate each setting separately and enable it only for an explicitly authorized boolean `true`. [Configuration and eligibility](online-verification.md)
+
 The old `cacheTraderInfo` switch controlled both disclosure and storage. Use named arguments to choose these separately. The same GET can return trader data regardless of the options. Set `includeTraderInfo` only when authorized to expose it to the application. Also set `cacheTraderInfo` only when authorized to persist it. Omit both to request only the verdict from the client, replacing `withoutTrader()`.
 
 | Cache supplied | Include details | Store details | Effect |

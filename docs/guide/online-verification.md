@@ -2,7 +2,9 @@
 
 Validation, detection, conversion and generation never leave your server. To ask a register about a number, choose the client for that service and call it yourself. Send only the public identifier of a known organization or publication, never a personal identifier, a name or customer data. [What each call sends](results-and-records.md#what-each-call-sends) lists the host and where the identifier travels.
 
-For 12 of the 26 methods you also pass `institutional: true`. Do that only when you have confirmed that the subject is an organization and not a private person or a sole trader. The library cannot check that and does not store your answer. With `false` it sends nothing and returns `OutOfScope`.
+For 12 of the 26 methods you also pass `institutional: true`. Do that only when you have confirmed that the subject is an organization and not a private person or a sole trader. The library cannot check that and does not store your answer. With the boolean `false` it sends nothing and returns `OutOfScope`.
+
+Validate configuration before calling a client. In a PHP file without `declare(strict_types=1)`, passing the string `"false"` to a boolean parameter supplies `true`. Casting the string to `bool` has the same effect. Reject unknown values and map permitted strings explicitly. Pass `institutional: $confirmed === true` only after independently establishing eligibility. An environment setting alone cannot establish who holds a number.
 
 | Question | Guide |
 | --- | --- |
@@ -72,7 +74,7 @@ final class FakeHttp implements ClientInterface
         $this->replies = array_values($replies);
     }
 
-    public function sendRequest(#[SensitiveParameter] RequestInterface $request): ResponseInterface
+    public function sendRequest(#[\SensitiveParameter] RequestInterface $request): ResponseInterface
     {
         return array_shift($this->replies) ?? new Response(503);
     }
