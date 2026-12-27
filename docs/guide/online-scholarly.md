@@ -1,7 +1,5 @@
 # Research organizations and publications
 
-**Unreleased.** These clients are available in the source tree only.
-
 Use a [configured transport](online-verification.md) with redirects and retries disabled. Run the synthetic examples with `$transport` from the [offline setup](online-verification.md#run-the-examples-offline). For live use, supply authorized public identifiers and schedule each call through your application's provider-specific quota. Count all workers and earlier requests sharing the same IP address. Back off on throttling and respect `retryAfterSeconds`. Each lookup or page calls the PSR-18 client at most once for a GET. The underlying HTTP implementation can still retransmit a request. The library never switches providers.
 
 Check `outcome` before using `value`. A `Found` page can contain zero exact matches. A `partial` result preserves supported facts when a field or row could not be used. Follow a continuation explicitly, with a page budget. Reconcile duplicates across pages because records can change during paging. Show the provider in `source` and the UTC `observedAt` alongside results.

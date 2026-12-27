@@ -24,7 +24,7 @@ The Commission’s [integration test service](https://taxation-customs.ec.europa
 
 ## Migrate from core v0.5.1
 
-After php-stdnum/online is published, keep core on its current series for the first step. An application that uses core classes directly should declare the compatible core series so that Composer cannot select a different series during a dependency update.
+Start on core 0.5.1. If your application uses core classes directly, declare both packages so you can upgrade core separately.
 
 ```sh
 composer require "php-stdnum/php-stdnum:^0.5.1" "php-stdnum/online:^0.1"

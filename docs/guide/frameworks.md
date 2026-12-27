@@ -7,7 +7,7 @@ The clients are plain objects. Each one needs a `Stdnum\Online\Transport`, and `
 Laravel includes Guzzle. Enable cURL for the connection settings below.
 
 ```sh
-composer require "php-stdnum/online:^0.1" "ext-curl:*"
+composer require "php-stdnum/php-stdnum:^0.5.1" "php-stdnum/online:^0.1" "ext-curl:*"
 ```
 
 Laravel does not bind the PSR-18 interfaces, so the container cannot build a `Transport` on its own. Bind `ViesClient` yourself too. Otherwise the container fills its optional cache argument with Laravel's cache but knows no secret, and the constructor throws `VIES caching requires a non-empty cache key secret.`
@@ -91,7 +91,7 @@ final class PartnerCheck
 ## Symfony
 
 ```sh
-composer require "php-stdnum/online:^0.1" "ext-curl:*" "symfony/http-client:^7.4 || ^8.0" "nyholm/psr7:^1.8"
+composer require "php-stdnum/php-stdnum:^0.5.1" "php-stdnum/online:^0.1" "ext-curl:*" "symfony/http-client:^7.4 || ^8.0" "nyholm/psr7:^1.8"
 ```
 
 If the application already has `symfony/http-client`, leave it out of the command. Shared framework clients can follow redirects and expose URLs containing identifiers in the profiler or logs. Define a dedicated client in `config/services.yaml` instead.

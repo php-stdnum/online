@@ -1,7 +1,5 @@
 # Company status and Swiss registration checks
 
-**Unreleased.** These clients are available in the source tree only.
-
 Use these clients only for known organizations you are authorized to check. Each operation below uses a [configured transport](online-verification.md) and calls the injected client at most once. The HTTP implementation or middleware can still retransmit a request. The client reads at most 64 KiB of response data plus one byte to detect overflow. Supply a PSR-18 client with finite timeouts. Disable redirects and automatic retries. Keep request bodies, response bodies and identifiers out of logs. Run these synthetic examples with `$transport` from the [offline setup](online-verification.md#run-the-examples-offline).
 
 ## Companies House URI
