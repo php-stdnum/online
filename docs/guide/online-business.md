@@ -1,7 +1,5 @@
 # Institutional records in France, Norway, Finland and Poland
 
-**Unreleased.** These clients are available in the source tree only.
-
 Use a [configured transport](online-verification.md) with finite timeouts, redirects and automatic retries disabled. Use the [offline setup](online-verification.md#run-the-examples-offline) for these synthetic examples. It supplies the `$transport` used below. In production, check that you may make the request and that the number belongs to an organization **before** sending any request. A valid identifier alone cannot tell you whether it belongs to a private trader. Never send a personal identifier or use these methods to find people.
 
 Use postal codes only for a verified institutional need. They may relate to a home office. Keep them out of public directories, logs and unsolicited marketing. A registry code alone cannot establish occupancy, delivery or a current operating address. The clients omit street names and other address text.

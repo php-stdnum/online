@@ -1,7 +1,5 @@
 # Dated Romanian organization checks
 
-**Unreleased.** This client is available in the source tree only.
-
 [ANAF's synchronous services](https://static.anaf.ro/static/10/Anaf/Informatii_R/Servicii_web/servicii_sincron.html) include a [v9 POST contract](https://static.anaf.ro/static/10/Anaf/Informatii_R/Servicii_web/doc_WS_V9.txt) for fiscal registers. Use it directly only for an organization already known to be eligible. A validated `Stdnum\RO\Vat` holds the national CUI. Its digits alone cannot distinguish an organization from a sole trader or establish VAT registration. Never submit CNPs or identifiers of individuals.
 
 [Conditions](#conditions-of-use) · [Shared budget](#share-one-budget) · [Unknown waits](#when-the-wait-is-unknown) · [Recovery](#recover-after-an-interruption) · [Single lookup](#look-up-one-organization) · [Batches](#schedule-batches)

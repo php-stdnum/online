@@ -1,7 +1,5 @@
 # ARES, Polish VAT status, NPPES and French communes
 
-**Unreleased.** These clients are available in the source tree only.
-
 Run the synthetic examples below with `$transport` from the [offline setup](online-verification.md#run-the-examples-offline). Confirm organizational scope independently before a real request. Each client returns the named source, a UTC observation time and either a lookup outcome or a verification verdict. No general search or contact details are available.
 
 ## Czech ARES

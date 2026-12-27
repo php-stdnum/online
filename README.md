@@ -2,8 +2,6 @@
 
 Check identifiers against 17 public services from PHP, including VIES, ANAF, Companies House, Crossref and ROR. You pass a validated [php-stdnum](https://github.com/php-stdnum/php-stdnum) object to the client for one service. Nothing is sent until you call a method, and your application supplies the HTTP client.
 
-**Unreleased.** The installation commands below describe the packages after publication. For a local checkout, see [Contributing](https://github.com/php-stdnum/online/blob/main/CONTRIBUTING.md).
-
 ## Installation
 
 Use PHP 8.3–8.6 on a 64-bit platform.
@@ -12,7 +10,13 @@ Use PHP 8.3–8.6 on a 64-bit platform.
 composer require "php-stdnum/online:^0.1"
 ```
 
-Composer installs a compatible [php-stdnum/php-stdnum](https://github.com/php-stdnum/php-stdnum) with it. Online accepts core `^0.5.1` or `^0.6`. If your application still uses the VIES client of core 0.5.1, [migrate it](https://github.com/php-stdnum/online/blob/main/docs/guide/vies.md#migrate-from-core-v051) before you move to 0.6. If your code uses core classes directly, declare the compatible series in your application too. This keeps the upgrade under your control. For offline validation you only need the core package.
+Composer installs a compatible [php-stdnum/php-stdnum](https://github.com/php-stdnum/php-stdnum) release. Online accepts core `^0.5.1` or `^0.6`. If your application uses core classes directly, declare both packages to control when you upgrade.
+
+```sh
+composer require "php-stdnum/php-stdnum:^0.5.1" "php-stdnum/online:^0.1"
+```
+
+If you use the VIES client in core 0.5.1, [migrate on that version](https://github.com/php-stdnum/online/blob/main/docs/guide/vies.md#migrate-from-core-v051) while both clients are available. Move to core 0.6 only after its release and once you have finished the migration. For offline validation you only need the core package.
 
 Requests go through your own PSR-18 client. If your application has none, install one of these pairs. Laravel already includes Guzzle. These examples use PHP’s cURL extension to control connection reuse. The library itself takes any conforming PSR-18 client.
 
@@ -28,7 +32,13 @@ Then [set up the client](https://github.com/php-stdnum/online/blob/main/docs/gui
 
 ## Quick start
 
-This example uses only Nyholm PSR-7 and a fake HTTP client. After release, run `composer require "php-stdnum/online:^0.1" "nyholm/psr7:^1.8"`. Save the example beside `vendor/` and run `php example.php`. It prints `Check unavailable`. The sample number is synthetic and must stay offline.
+This example uses Nyholm PSR-7 and a fake HTTP client.
+
+```sh
+composer require "php-stdnum/php-stdnum:^0.5.1" "php-stdnum/online:^0.1" "nyholm/psr7:^1.8"
+```
+
+Save the example beside `vendor/` and run `php example.php`. It prints `Check unavailable`. The sample number is synthetic and must stay offline.
 
 ```php
 <?php
