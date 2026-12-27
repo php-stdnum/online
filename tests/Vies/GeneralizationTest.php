@@ -50,23 +50,23 @@ function genResponse(int $status, string $body): ResponseInterface
     return $factory->createResponse($status)->withBody($factory->createStream($body));
 }
 
-function genBody(bool $isValid, string $userError = ''): string
+function genBody(string $country, string $number, bool $valid): string
 {
-    return (string) json_encode(['isValid' => $isValid, 'userError' => $userError, 'name' => '---', 'address' => '---']);
+    return json_encode(['countryCode' => $country, 'vatNumber' => $number, 'valid' => $valid], JSON_THROW_ON_ERROR);
 }
 
 function genVerifier(QueueHttpClient $client): ViesClient
 {
-    return new ViesClient(new Transport($client, new Psr17Factory()), new InMemoryCache(), 'test-cache-key-secret', 3600);
+    return new ViesClient(new Transport($client, new Psr17Factory(), new Psr17Factory()), new InMemoryCache(), 'test-cache-key-secret', 3600);
 }
 
-it('routes any concrete EU VAT subject to its own VIES endpoint through one verifier', function (callable $subject, string $country, string $number): void {
-    $client = new QueueHttpClient(genResponse(200, genBody(true)));
+it('sends the exact national component of each eligible VAT type', function (callable $subject, string $country, string $number): void {
+    $client = new QueueHttpClient(genResponse(200, genBody($country, $number, true)));
 
-    genVerifier($client)->verify($subject());
-
-    expect((string) $client->requests[0]->getUri())
-        ->toContain(sprintf('/rest-api/ms/%s/vat/%s', $country, $number));
+    expect(genVerifier($client)->verify($subject())->verdict)->toBe(VerificationVerdict::Positive)
+        ->and((string) $client->requests[0]->getUri())->toBe('https://ec.europa.eu/taxation_customs/vies/rest-api/check-vat-number')
+        ->and(json_decode((string) $client->requests[0]->getBody(), true, flags: JSON_THROW_ON_ERROR))
+        ->toBe(['countryCode' => $country, 'vatNumber' => $number]);
 })->with([
     'German VAT, direct' => [fn (): GermanVat => new GermanVat('135792460'), 'DE', '135792460'],
     'Italian VAT, direct' => [fn (): PartitaIva => new PartitaIva('70000000011'), 'IT', '70000000011'],
@@ -126,12 +126,12 @@ it('routes any concrete EU VAT subject to its own VIES endpoint through one veri
 
 it('verifies a concrete national VAT across all three outcomes through the same client', function (callable $make): void {
     $subject = $make();
-    // exists
-    $exists = genVerifier(new QueueHttpClient(genResponse(200, genBody(true))))->verify($subject);
-    // notExists (the service's real negative shape: isValid=false + userError INVALID)
-    $absent = genVerifier(new QueueHttpClient(genResponse(200, genBody(false, 'INVALID'))))->verify($subject);
-    // undetermined (member state down — must NOT collapse to notExists)
-    $unknown = genVerifier(new QueueHttpClient(genResponse(200, genBody(false, 'MS_UNAVAILABLE'))))->verify($subject);
+    $country = EuVat::fromNational($subject, new DateTimeImmutable('2026-06-15'))->prefix;
+    $number = $subject->value();
+    $exists = genVerifier(new QueueHttpClient(genResponse(200, genBody($country, $number, true))))->verify($subject);
+    $absent = genVerifier(new QueueHttpClient(genResponse(200, genBody($country, $number, false))))->verify($subject);
+    $error = '{"actionSucceed":false,"errorWrappers":[{"error":"MS_UNAVAILABLE"}]}';
+    $unknown = genVerifier(new QueueHttpClient(genResponse(200, $error)))->verify($subject);
 
     expect($exists->verdict)->toBe(VerificationVerdict::Positive)
         ->and($absent->verdict)->toBe(VerificationVerdict::Negative)
@@ -171,11 +171,11 @@ it('verifies a concrete national VAT across all three outcomes through the same 
 it('the EU dispatcher subject carries the national country code, instead of its EU jurisdiction', function (): void {
     // EU\Vat is registered under Iso::EU, but for existence it presents the
     // member-state prefix (DE) so VIES keys the lookup correctly.
-    $client = new QueueHttpClient(genResponse(200, genBody(true)));
+    $client = new QueueHttpClient(genResponse(200, genBody('DE', '135792460', true)));
 
     genVerifier($client)->verify(EuVat::parse('DE135792460'));
 
-    expect((string) $client->requests[0]->getUri())
-        ->toContain('/ms/DE/vat/135792460')
-        ->not->toContain('/ms/EU/');
+    expect((string) $client->requests[0]->getBody())
+        ->toContain('"countryCode":"DE"')
+        ->not->toContain('"countryCode":"EU"');
 });

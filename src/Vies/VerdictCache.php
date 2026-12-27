@@ -42,7 +42,7 @@ final class VerdictCache
     public function key(#[SensitiveParameter] string $prefix, #[SensitiveParameter] string $number): string
     {
         $policy = $this->ttl.'.'.$this->negativeTtl.'.'.(int) $this->trader;
-        return 'online.vies.v1.'.substr($this->mac('key.'.$policy.'.'.$prefix.'.'.$number), 0, 48);
+        return 'online.vies.v2.'.substr($this->mac('key.'.$policy.'.'.$prefix.'.'.$number), 0, 48);
     }
 
     private function mac(#[SensitiveParameter] string $message): string

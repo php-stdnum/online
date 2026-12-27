@@ -24,14 +24,14 @@ function boundResponse(int $status, string $body): ResponseInterface
     return $factory->createResponse($status)->withBody($factory->createStream($body));
 }
 
-function boundBody(bool $isValid, string $userError = ''): string
+function boundBody(): string
 {
-    return (string) json_encode(['isValid' => $isValid, 'userError' => $userError, 'name' => '---', 'address' => '---']);
+    return (string) json_encode(['countryCode' => 'IT', 'vatNumber' => '70000000011', 'valid' => true, 'name' => '---', 'address' => '---']);
 }
 
 function boundVerifier(QueueHttpClient $client): ViesClient
 {
-    return new ViesClient(new Transport($client, new Psr17Factory()), new InMemoryCache(), 'test-cache-key-secret', 3600);
+    return new ViesClient(new Transport($client, new Psr17Factory(), new Psr17Factory()), new InMemoryCache(), 'test-cache-key-secret', 3600);
 }
 
 function boundSubject(): Vat
@@ -53,7 +53,7 @@ it('returns a transport error when accessing the response body fails', function 
 });
 
 it('reads a seekable response from the beginning after middleware consumed it', function (): void {
-    $response = boundResponse(200, boundBody(true, 'VALID'));
+    $response = boundResponse(200, boundBody());
     $body = $response->getBody();
     $body->getContents();
 
@@ -85,11 +85,11 @@ it('returns a retryable transport error when the stream fails after a valid-look
 
         $served = true;
 
-        return boundBody(true, 'VALID');
+        return boundBody();
     });
     $client = new QueueHttpClient(
         boundResponse(200, '')->withBody($stream),
-        boundResponse(200, boundBody(true, 'VALID')),
+        boundResponse(200, boundBody()),
     );
     $verifier = boundVerifier($client);
     $subject = boundSubject();
@@ -109,7 +109,7 @@ it('requires a complete response before accepting a valid-looking prefix', funct
     $body->method('getSize')->willReturn(null);
     $body->method('eof')->willReturn(false);
     // A nonblocking body can run out of available bytes before the message ends.
-    $body->method('read')->willReturn(boundBody(true, 'VALID'), '');
+    $body->method('read')->willReturn(boundBody(), '');
     $response = boundResponse(200, '')->withBody($body);
     $result = boundVerifier(new QueueHttpClient($response))->verify(boundSubject());
 
@@ -127,7 +127,7 @@ it('declines an advertised over-limit response before reading any bytes', functi
 });
 
 it('accepts a complete 64 KiB verdict from a known-size stream', function (): void {
-    $json = boundBody(true, 'VALID');
+    $json = boundBody();
     $body = str_pad($json, 65536, ' ');
     $response = boundResponse(200, $body);
 
@@ -135,7 +135,7 @@ it('accepts a complete 64 KiB verdict from a known-size stream', function (): vo
 });
 
 it('accepts exactly 64 KiB when a stream signals EOF in its final nonempty read', function (): void {
-    $stream = (new Psr17Factory())->createStream(str_pad(boundBody(true, 'VALID'), 65536, ' '));
+    $stream = (new Psr17Factory())->createStream(str_pad(boundBody(), 65536, ' '));
     $body = $this->createMock(StreamInterface::class);
     $body->method('isSeekable')->willReturn(false);
     $body->expects($this->never())->method('rewind');
@@ -149,7 +149,7 @@ it('accepts exactly 64 KiB when a stream signals EOF in its final nonempty read'
 });
 
 it('checks for excess bytes following a valid 64 KiB prefix of an unknown-size response', function (): void {
-    $stream = (new Psr17Factory())->createStream(str_pad(boundBody(true, 'VALID'), 65536, ' ').' ');
+    $stream = (new Psr17Factory())->createStream(str_pad(boundBody(), 65536, ' ').' ');
     $body = $this->createStub(StreamInterface::class);
     $body->method('tell')->willReturn(0);
     $body->method('getSize')->willReturn(null);
@@ -168,7 +168,7 @@ it('an over-limit response body is bounded to undetermined, not materialised', f
     $vies = boundVerifier(new QueueHttpClient(boundResponse(200, $huge)));
 
     // Warm up so first-call autoload/JIT noise is excluded from the delta.
-    boundVerifier(new QueueHttpClient(boundResponse(200, boundBody(true, 'VALID'))))->verify(boundSubject());
+    boundVerifier(new QueueHttpClient(boundResponse(200, boundBody())))->verify(boundSubject());
 
     memory_reset_peak_usage();
     $before = memory_get_peak_usage();
@@ -187,7 +187,7 @@ it('a large body just under the limit is still read and interpreted (no false re
     // Pad a genuine positive verdict with whitespace to ~60 KiB — under the 64 KiB
     // bound — and confirm it is parsed normally, so the bound cannot refuse a real
     // (even verbose) response.
-    $padded = str_repeat(' ', 60_000).boundBody(true, 'VALID');   // leading whitespace is JSON-insignificant
+    $padded = str_repeat(' ', 60_000).boundBody();   // leading whitespace is JSON-insignificant
     expect(strlen($padded))->toBeLessThan(65536);
 
     $result = boundVerifier(new QueueHttpClient(boundResponse(200, $padded)))->verify(boundSubject());

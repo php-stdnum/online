@@ -20,8 +20,13 @@ use Stdnum\Tests\Vies\Support\RawFailingCache;
 use Stdnum\Tests\Vies\Support\RefusingCache;
 use Stdnum\Tests\Vies\Support\ThrowingCache;
 
+function cacheReply(string $id, bool $valid = true): array
+{
+    return ['countryCode' => substr($id, 0, 2), 'vatNumber' => substr($id, 2), 'valid' => $valid];
+}
+
 it('separates trader exposure from cache retention', function (bool $cache, bool $show, bool $persist, int $calls, int $writes) {
-    $reply = new Response(200, ['Retry-After' => '2'], '{"isValid":true,"name":"PRIVATE","address":"STREET"}');
+    $reply = new Response(200, ['Retry-After' => '2'], '{"countryCode":"IT","vatNumber":"70000000011","valid":true,"name":"PRIVATE","address":"STREET"}');
     $http = new FakeHttp($reply, $reply);
     $backend = new InMemoryCache();
     $client = new ViesClient(
@@ -51,7 +56,7 @@ it('separates trader exposure from cache retention', function (bool $cache, bool
         ->and($client->cacheFailures())->toBe(0);
     if ($writes) {
         $key = array_key_first($backend->ttls);
-        expect($key)->toMatch('/^online\.vies\.v1\.[0-9a-f]{48}$/D')->not->toStartWith('stdnum.vies.')
+        expect($key)->toMatch('/^online\.vies\.v2\.[0-9a-f]{48}$/D')->not->toStartWith('stdnum.vies.')
             ->not->toContain('70000000011')->and($backend->ttls[$key])->toBe(86400)
             ->and($backend->get($key))->toBeString()
             ->and(str_contains($backend->get($key), 'PRIVATE'))->toBe($persist)
@@ -76,7 +81,7 @@ it('requires explicit consistent cache configuration', function (array $options)
 ]);
 
 it('isolates positive and negative policies, secrets and trader details', function () {
-    $http = new FakeHttp(...array_fill(0, 6, ['isValid' => true,'name' => 'PRIVATE']));
+    $http = new FakeHttp(...array_fill(0, 6, cacheReply('IE0+12345S') + ['name' => 'PRIVATE']));
     $cache = new InMemoryCache();
     $vat = new Vat('IE0+12345S');
     foreach ([['a',10,0,true],['a',10,0,false],['a',1,0,false],['b',10,0,false],['a',10,1,false]] as [$key,$ttl,$negative,$show]) {
@@ -93,9 +98,9 @@ it('isolates positive and negative policies, secrets and trader details', functi
 
 it('preserves the original observation until expiry even if the backend ignores TTL', function () {
     $time = new DateTimeImmutable('2026-01-01T00:00:00.123456Z');
-    $http = new FakeHttp(['isValid' => true], ['isValid' => false,'userError' => 'INVALID'], ['isValid' => true]);
+    $http = new FakeHttp(cacheReply('IT70000000011'), cacheReply('IT70000000011', false), cacheReply('IT70000000011'));
     $cache = new InMemoryCache();
-    $transport = new Transport($http, new Psr17Factory(), clock: static function () use (&$time) {
+    $transport = new Transport($http, new Psr17Factory(), new Psr17Factory(), clock: static function () use (&$time) {
         return $time;
     });
     $client = new ViesClient($transport, $cache, 'key', 5, negativeTtl: 2);
@@ -113,14 +118,14 @@ it('preserves the original observation until expiry even if the backend ignores 
 });
 
 it('never stores uncertain answers or a verdict with zero retention', function () {
-    $http = new FakeHttp(['isValid' => false], ['isValid' => false,'userError' => 'INVALID'], ['isValid' => true]);
+    $http = new FakeHttp(['valid' => false], cacheReply('DE135792460', false), cacheReply('DE135792460'));
     $cache = new InMemoryCache();
     $client = new ViesClient($http->transport(), $cache, 'key', ttl:0);
     $vat = new Vat('DE135792460');
     foreach ([VerificationVerdict::Undetermined, VerificationVerdict::Negative, VerificationVerdict::Positive] as $answer) {
         expect($client->verify($vat)->verdict)->toBe($answer)->and($cache->ttls)->toBe([]);
     }
-    $http = new FakeHttp(['isValid' => false], ['isValid' => false,'userError' => 'INVALID'], ['isValid' => true]);
+    $http = new FakeHttp(['valid' => false], cacheReply('DE135792460', false), cacheReply('DE135792460'));
     $client = new ViesClient($http->transport(), $cache, 'key');
     $client->verify($vat);
     $client->verify($vat);
@@ -128,7 +133,7 @@ it('never stores uncertain answers or a verdict with zero retention', function (
 });
 
 it('ignores legacy, altered and misplaced cache data', function () {
-    $http = new FakeHttp(...array_fill(0, 10, ['isValid' => true]));
+    $http = new FakeHttp(cacheReply('IT70000000011'), ...array_fill(0, 7, cacheReply('DE135792460')));
     $cache = new InMemoryCache();
     $client = new ViesClient($http->transport(), $cache, 'key');
     $client->verify(new Vat('IT70000000011'));
@@ -148,7 +153,7 @@ it('ignores legacy, altered and misplaced cache data', function () {
 });
 
 it('preserves answers and counts cache failures even with a broken observer', function (string $implementation, bool $read, bool $write) {
-    $http = new FakeHttp(['isValid' => true], ['isValid' => true]);
+    $http = new FakeHttp(cacheReply('IT70000000011'), cacheReply('DE135792460'));
     $seen = [];
     $backend = $implementation === RefusingCache::class ? new RefusingCache() : new $implementation($read, $write);
     $client = new ViesClient($http->transport(), $backend, 'key', onCacheFailure: static function (CacheOperation $operation) use (&$seen) {
@@ -170,8 +175,8 @@ it('preserves answers and counts cache failures even with a broken observer', fu
 
 it('accepts observations for their entire lifetime including fractions of a second', function () {
     $time = new DateTimeImmutable('@1770000000.999999');
-    $http = new FakeHttp(['isValid' => true], ['isValid' => false, 'userError' => 'INVALID']);
-    $client = new ViesClient(new Transport($http, new Psr17Factory(), clock: static function () use (&$time) {
+    $http = new FakeHttp(cacheReply('IT70000000011'), cacheReply('IT70000000011', false));
+    $client = new ViesClient(new Transport($http, new Psr17Factory(), new Psr17Factory(), clock: static function () use (&$time) {
         return $time;
     }), new InMemoryCache(), 'secret', ttl: 1);
     $vat = new Vat('IT70000000011');
@@ -184,7 +189,7 @@ it('accepts observations for their entire lifetime including fractions of a seco
 
 it('treats authenticated but incompatible records as misses', function (int $field, mixed $replacement) {
     $cache = new InMemoryCache();
-    $http = new FakeHttp(['isValid' => true], ['isValid' => true]);
+    $http = new FakeHttp(cacheReply('IT70000000011'), cacheReply('IT70000000011'));
     $client = new ViesClient($http->transport(), $cache, 'secret');
     $vat = new Vat('IT70000000011');
     $r = $client->verify($vat);
@@ -205,8 +210,8 @@ it('treats authenticated but incompatible records as misses', function (int $fie
 
 it('separates cached verdicts by country and national number', function (string $first, string $second) {
     $http = new FakeHttp(
-        ['isValid' => true, 'name' => 'FIRST'],
-        ['isValid' => false, 'userError' => 'INVALID'],
+        cacheReply($first) + ['name' => 'FIRST'],
+        cacheReply($second, false),
     );
     $cache = new InMemoryCache();
     $client = new ViesClient(
@@ -238,7 +243,7 @@ it('ignores a legacy cache key and leaves it available for rollback', function (
     $legacy = 'stdnum.vies.'.substr(hash_hmac('sha256', 'ttl=86400;neg=0;trader=0|DE.135792460', 'secret'), 0, 48);
     $old = new stdClass();
     $cache->set($legacy, $old);
-    $http = new FakeHttp(['isValid' => true]);
+    $http = new FakeHttp(cacheReply('DE135792460'));
     $client = new ViesClient($http->transport(), $cache, 'secret');
     $vat = new Vat('DE135792460');
 
@@ -250,7 +255,7 @@ it('ignores a legacy cache key and leaves it available for rollback', function (
 });
 
 it('preserves positional disclosure and lifetime choices when migrating from core', function (bool $named) {
-    $http = new FakeHttp(['isValid' => true, 'name' => 'PRIVATE'], ['isValid' => false, 'userError' => 'INVALID']);
+    $http = new FakeHttp(cacheReply('DE135792460') + ['name' => 'PRIVATE'], cacheReply('DE246813573', false));
     $cache = new InMemoryCache();
     $client = $named
         ? new ViesClient($http->transport(), cache: $cache, cacheKeySecret: 'secret', negativeTtl: 600, ttl: 30, includeTraderInfo: false)
@@ -268,7 +273,7 @@ it('refuses a cache failure observer without a cache', function () {
 
 it('never stores uncertainty even when the negative lifetime is positive', function () {
     $cache = new InMemoryCache();
-    $http = new FakeHttp(['isValid' => false], ['isValid' => true]);
+    $http = new FakeHttp(['valid' => false], cacheReply('IT70000000011'));
     $client = new ViesClient($http->transport(), $cache, 'secret', negativeTtl: 60);
     $vat = new Vat('IT70000000011');
 
@@ -280,7 +285,7 @@ it('never stores uncertainty even when the negative lifetime is positive', funct
 
 it('accepts only compatible authenticated trader records', function (array $fields, string $separator, int $padding, bool $hit) {
     $cache = new InMemoryCache();
-    $http = new FakeHttp(['isValid' => true], ['isValid' => true, 'name' => 'FRESH']);
+    $http = new FakeHttp(cacheReply('IT70000000011'), cacheReply('IT70000000011') + ['name' => 'FRESH']);
     $client = new ViesClient($http->transport(), $cache, 'secret', includeTraderInfo: true, negativeTtl: 60, cacheTraderInfo: true);
     $vat = new Vat('IT70000000011');
     $first = $client->verify($vat);

@@ -22,13 +22,13 @@ use Stdnum\Online\VerificationResult;
 use Stdnum\Online\VerificationVerdict;
 use Stdnum\Registry\Registry;
 
-/** Checks registration for intra-EU transactions through the Commission's VIES website. */
+/** Checks registration for intra-EU transactions through the Commission's public REST API. */
 final readonly class ViesClient
 {
     use RedactsDebugInfo;
 
     private const SOURCE = 'European Commission VIES';
-    private const ENDPOINT = 'https://ec.europa.eu/taxation_customs/vies/rest-api/ms/%s/vat/%s';
+    private const ENDPOINT = 'https://ec.europa.eu/taxation_customs/vies/rest-api/check-vat-number';
 
     // Service coverage is explicit. A new national validator does not grant permission to send its data.
     private const PREFIXES = [
@@ -99,9 +99,10 @@ final readonly class ViesClient
 
         $reply = $this->transport->json(
             self::SOURCE,
-            sprintf(self::ENDPOINT, rawurlencode($prefix), rawurlencode($number)),
+            self::ENDPOINT,
             fn (#[SensitiveParameter] stdClass $body) => $this->interpret($body, $prefix, $number),
             65536,
+            body: json_encode(['countryCode' => $prefix, 'vatNumber' => $number], JSON_THROW_ON_ERROR),
         );
         $result = VerificationResult::fromResponse($reply);
         if ($key !== null) {
@@ -131,21 +132,35 @@ final readonly class ViesClient
         #[SensitiveParameter] string $prefix,
         #[SensitiveParameter] string $number,
     ): VerificationVerdict|TraderInfo|Outcome {
-        if (($body->actionSucceed ?? null) === false || ($body->errorWrappers ?? []) !== []) {
+        // A technically successful HTTP 200 can still carry a rejection.
+        // See SDEV-VoW-EIS v1.21, table 8, and swagger_publicVAT.yaml.
+        if (property_exists($body, 'errorWrappers') && $body->errorWrappers !== []) {
+            if (! is_array($body->errorWrappers)) {
+                return Outcome::Malformed;
+            }
+            $errors = $body->errorWrappers;
+            return count($errors) === 1 && $errors[0] instanceof stdClass
+                ? self::failure($errors[0]->error ?? null) : Outcome::Unavailable;
+        }
+        if (($body->actionSucceed ?? null) === false) {
             return Outcome::Unavailable;
         }
-        if (! is_bool($body->isValid ?? null)
+        if (! is_bool($body->valid ?? null)
+            || ($body->countryCode ?? null) !== $prefix
+            || ($body->vatNumber ?? null) !== $number
             || (property_exists($body, 'actionSucceed') && $body->actionSucceed !== true)
-            || (property_exists($body, 'userError') && ! is_string($body->userError))
-            || (property_exists($body, 'countryCode') && $body->countryCode !== $prefix)
-            || (property_exists($body, 'vatNumber') && $body->vatNumber !== $number)
-            || (property_exists($body, 'originalVatNumber') && $body->originalVatNumber !== $number)) {
+            || (property_exists($body, 'originalVatNumber') && $body->originalVatNumber !== $number)
+            || property_exists($body, 'isValid') || property_exists($body, 'userError')
+            || property_exists($body, 'error') || property_exists($body, 'errors')) {
             return Outcome::Malformed;
         }
 
-        return match ($body->userError ?? '') {
-            'VALID', '' => $body->isValid ? $this->positive($body) : Outcome::Malformed,
-            'INVALID' => $body->isValid ? Outcome::Malformed : VerificationVerdict::Negative,
+        return $body->valid ? $this->positive($body) : VerificationVerdict::Negative;
+    }
+
+    private static function failure(#[SensitiveParameter] mixed $code): Outcome
+    {
+        return match ($code) {
             'TIMEOUT' => Outcome::Timeout,
             'VAT_BLOCKED', 'IP_BLOCKED' => Outcome::AccessDenied,
             'INVALID_INPUT', 'INVALID_REQUESTER_INFO', 'INVALID_REQUESTER_MS',

@@ -26,11 +26,13 @@ function viesResponse(int $status, string $body): ResponseInterface
     return $factory->createResponse($status)->withBody($factory->createStream($body));
 }
 
-function viesBody(bool $isValid, string $userError = '', ?string $name = null, ?string $address = null): string
+function viesBody(bool $valid, string $error = '', ?string $name = null, ?string $address = null): string
 {
     return (string) json_encode([
-        'isValid' => $isValid,
-        'userError' => $userError,
+        'countryCode' => 'IT',
+        'vatNumber' => '70000000011',
+        'valid' => $valid,
+        'errorWrappers' => $error === '' ? [] : [['error' => $error]],
         'name' => $name ?? '---',
         'address' => $address ?? '---',
     ]);
@@ -43,31 +45,11 @@ function viesSubject(string $country = 'IT', string $number = '70000000011'): Va
 
 function makeVies(QueueHttpClient $client, InMemoryCache $cache, int $ttl = 3600, bool $cacheTraderInfo = false): ViesClient
 {
-    return new ViesClient(new Transport($client, new Psr17Factory()), $cache, VIES_TEST_SECRET, $ttl, includeTraderInfo: $cacheTraderInfo, cacheTraderInfo: $cacheTraderInfo);
+    return new ViesClient(new Transport($client, new Psr17Factory(), new Psr17Factory()), $cache, VIES_TEST_SECRET, $ttl, includeTraderInfo: $cacheTraderInfo, cacheTraderInfo: $cacheTraderInfo);
 }
 
-it('interprets the genuine VIES REST negative payload shape as a negative verdict', function (): void {
-    // Adapted from the live REST service on 2026-07-13 for a synthetic
-    // number (DE 135792460) — the real completed-negative shape
-    // (isValid:false + userError "INVALID"), including the fields the interpreter
-    // ignores. No real trader data appears.
-    $body = <<<'JSON'
-    {
-      "isValid": false,
-      "requestDate": "2026-07-13T12:33:50.595Z",
-      "userError": "INVALID",
-      "name": "---",
-      "address": "---",
-      "requestIdentifier": "",
-      "originalVatNumber": "135792460",
-      "vatNumber": "135792460",
-      "viesApproximate": {
-        "name": "---", "street": "---", "postalCode": "---", "city": "---",
-        "companyType": "---", "matchName": 3, "matchStreet": 3,
-        "matchPostalCode": 3, "matchCity": 3, "matchCompanyType": 3
-      }
-    }
-    JSON;
+it('accepts a matched negative response with no optional trader details', function (): void {
+    $body = '{"countryCode":"DE","vatNumber":"135792460","valid":false,"requestDate":"2026-07-13T12:33:50.595Z"}';
     $client = new QueueHttpClient(viesResponse(200, $body));
 
     $result = makeVies($client, new InMemoryCache())->verify(viesSubject('DE', '135792460'));
@@ -99,7 +81,7 @@ it('treats masked "---" trader fields as absent', function (): void {
 it('treats a non-string trader field as absent (defensive parsing)', function (): void {
     // The name is a JSON number and must read as null. The address is a string
     // and must be kept. Both show only when the caller asks for trader details.
-    $body = '{"isValid": true, "userError": "", "name": 12345, "address": "Via Roma 1, Milano"}';
+    $body = '{"countryCode":"IT","vatNumber":"70000000011","valid":true, "name": 12345, "address": "Via Roma 1, Milano"}';
     $client = new QueueHttpClient(viesResponse(200, $body));
 
     $result = makeVies($client, new InMemoryCache(), cacheTraderInfo: true)->verify(viesSubject());
@@ -109,49 +91,21 @@ it('treats a non-string trader field as absent (defensive parsing)', function ()
         ->and($result->trader?->address)->toBe('Via Roma 1, Milano');
 });
 
-it('maps the service\'s real negative (isValid=false + userError INVALID) to a negative verdict', function (): void {
-    $client = new QueueHttpClient(viesResponse(200, viesBody(false, 'INVALID')));
-
+it('requires a boolean and both matching identifiers', function (string $body): void {
+    $client = new QueueHttpClient(viesResponse(200, $body));
     $result = makeVies($client, new InMemoryCache())->verify(viesSubject());
-
-    expect($result->verdict)->toBe(VerificationVerdict::Negative)
-        ->and($result->verdict)->not->toBe(VerificationVerdict::Undetermined);
-});
-
-it('never declares a number absent without the explicit INVALID tag', function (callable $arrange): void {
-    /** @var QueueHttpClient $client */
-    $client = $arrange();
-
-    $result = makeVies($client, new InMemoryCache())->verify(viesSubject());
-
-    // The dangerous inverse: absent declared on no verdict.
-    expect($result->verdict)->not->toBe(VerificationVerdict::Negative)
-        ->and($result->verdict)->toBe(VerificationVerdict::Undetermined)
+    expect($result->verdict)->toBe(VerificationVerdict::Undetermined)
         ->and($result->reason)->toBe(Outcome::Malformed);
 })->with([
-    // A bare isValid:false with no userError is not the service's real negative
-    // shape — it must not collapse to "not exists".
-    'bare isValid:false (empty userError)' => fn () => new QueueHttpClient(viesResponse(200, viesBody(false, ''))),
-    // A userError present but not a string is a schema fault (once silently
-    // coerced to "" and turned into a false "not exists").
-    'wrong-typed userError (array)' => fn () => new QueueHttpClient(viesResponse(200, '{"isValid":false,"userError":["INVALID"]}')),
-    'wrong-typed userError on a positive' => fn () => new QueueHttpClient(viesResponse(200, '{"isValid":true,"userError":null}')),
-    // A userError that contradicts isValid is malformed, not a verdict.
-    'contradiction: VALID + isValid:false' => fn () => new QueueHttpClient(viesResponse(200, viesBody(false, 'VALID'))),
-    'contradiction: INVALID + isValid:true' => fn () => new QueueHttpClient(viesResponse(200, viesBody(true, 'INVALID'))),
+    '{"valid":false}', '{"valid":true}', '{"countryCode":"IT","valid":false}',
+    '{"vatNumber":"70000000011","valid":true}', '{"countryCode":"IT","vatNumber":"70000000011"}',
+    '{"countryCode":"IT","vatNumber":"70000000011","valid":false,"userError":"VALID"}',
+    '{"countryCode":"IT","vatNumber":"70000000011","valid":true,"userError":"INVALID"}',
+    '{"countryCode":"IT","vatNumber":"70000000011","valid":true,"errorWrappers":{}}',
+    '{"isValid":true,"userError":"VALID"}', '{"isValid":false,"userError":"INVALID"}',
 ]);
 
-it('trusts a positive verdict whether tagged VALID or left empty', function (string $body): void {
-    $client = new QueueHttpClient(viesResponse(200, $body));
-
-    expect(makeVies($client, new InMemoryCache())->verify(viesSubject())->verdict)->toBe(VerificationVerdict::Positive);
-})->with([
-    'explicit VALID' => viesBody(true, 'VALID', 'ACME', 'Milano'),
-    'empty userError' => viesBody(true, '', 'ACME', 'Milano'),
-    'omitted userError' => '{"isValid":true}',
-]);
-
-it('maps an unrecognized non-empty userError to undetermined, never to a negative verdict', function (): void {
+it('maps an unrecognized error code to undetermined, never to a negative verdict', function (): void {
     $client = new QueueHttpClient(viesResponse(200, viesBody(false, 'SOME_FUTURE_CODE')));
 
     $result = makeVies($client, new InMemoryCache())->verify(viesSubject());
@@ -160,7 +114,7 @@ it('maps an unrecognized non-empty userError to undetermined, never to a negativ
         ->and($result->verdict)->not->toBe(VerificationVerdict::Negative);
 });
 
-it('maps every VIES userError / failure to undetermined, never to a negative verdict', function (callable $arrange, Outcome $reason): void {
+it('maps every VIES failure to undetermined, never to a negative verdict', function (callable $arrange, Outcome $reason): void {
     /** @var QueueHttpClient $client */
     $client = $arrange();
 
@@ -198,25 +152,26 @@ it('maps every VIES userError / failure to undetermined, never to a negative ver
         fn () => new QueueHttpClient(viesResponse(200, 'not json at all')),
         Outcome::Malformed,
     ],
-    'JSON without isValid -> malformedResponse' => [
+    'JSON without valid -> malformedResponse' => [
         fn () => new QueueHttpClient(viesResponse(200, '{"foo":1}')),
         Outcome::Malformed,
     ],
 ]);
 
-it('builds a GET request to the VIES REST endpoint with the subject inputs', function (): void {
+it('builds a POST request to the VIES REST endpoint with the subject inputs', function (): void {
     $client = new QueueHttpClient(viesResponse(200, viesBody(true)));
 
     makeVies($client, new InMemoryCache())->verify(viesSubject('IT', '70000000011'));
 
     $request = $client->requests[0];
-    expect($request->getMethod())->toBe('GET')
-        ->and((string) $request->getUri())->toContain('/rest-api/ms/IT/vat/70000000011')
+    expect($request->getMethod())->toBe('POST')
+        ->and((string) $request->getUri())->toEndWith('/rest-api/check-vat-number')
+        ->and((string) $request->getBody())->toBe('{"countryCode":"IT","vatNumber":"70000000011"}')
         ->and($request->getHeaderLine('Accept'))->toBe('application/json');
 });
 
-it('exposes only the supplied trader fields on an explicit VALID result', function (?string $name, ?string $address, ?string $expectedName, ?string $expectedAddress): void {
-    $client = new QueueHttpClient(viesResponse(200, viesBody(true, 'VALID', $name, $address)));
+it('exposes only the supplied trader fields on a positive result', function (?string $name, ?string $address, ?string $expectedName, ?string $expectedAddress): void {
+    $client = new QueueHttpClient(viesResponse(200, viesBody(true, '', $name, $address)));
     $result = makeVies($client, new InMemoryCache(), cacheTraderInfo: true)->verify(viesSubject());
 
     expect($result->verdict)->toBe(VerificationVerdict::Positive)

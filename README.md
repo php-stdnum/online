@@ -66,7 +66,7 @@ Read the verdict explicitly. A result object is always truthy in PHP. The number
 
 ### Check a real partner
 
-With Guzzle installed, save this as `check.php` and pass the VAT number of an authorized trading partner through protected standard input. Avoid shell history, command arguments and request logging. VIES is for checking your own partners, so read its [conditions](https://github.com/php-stdnum/online/blob/main/docs/guide/vies.md#check-a-registration) first. This client has been tested with simulated replies only, never against the live VIES service. Start with a partner whose registration you already know.
+With Guzzle installed, save this as `check.php` and pass the VAT number of an authorized trading partner through protected standard input. Avoid shell history, command arguments and request logging. VIES is for checking your own partners, so read its [conditions](https://github.com/php-stdnum/online/blob/main/docs/guide/vies.md#check-a-registration) first. The client sends the VAT number in a JSON POST. We tested the protocol against the Commission’s integration test service. Production remains unverified. Start with a partner whose registration you already know.
 
 ```php
 <?php

@@ -21,8 +21,8 @@ require_once is_file(__DIR__.'/vendor/autoload.php')
 
 $http = new class () implements ClientInterface {
     private array $replies = [
-        [200, '{"isValid":true,"userError":"VALID"}'],
-        [200, '{"isValid":false,"userError":"INVALID"}'],
+        [200, '{"countryCode":"DE","vatNumber":"135792460","requestDate":"2026-06-15T00:00:00Z","valid":true}'],
+        [200, '{"countryCode":"DE","vatNumber":"135792460","requestDate":"2026-06-15T00:00:00Z","valid":false}'],
         [503, ''],
     ];
 
@@ -33,7 +33,8 @@ $http = new class () implements ClientInterface {
     }
 };
 
-$client = new ViesClient(new Transport($http, new Psr17Factory()));
+$factory = new Psr17Factory();
+$client = new ViesClient(new Transport($http, $factory, $factory));
 // Use this synthetic key with the fake client only.
 $vat = new Vat('DE135792460');
 foreach (['Registered', 'Not registered for intra-EU trade', 'Check unavailable'] as $expected) {

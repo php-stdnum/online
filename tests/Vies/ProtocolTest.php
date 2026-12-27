@@ -26,13 +26,13 @@ it('refuses an unregistered national type without inspecting its number', functi
         ->and($http->requests)->toBe([]);
 });
 
-it('encodes the national component as one path segment', function (string $number, string $escaped) {
-    $http = new FakeHttp(['isValid' => true]);
+it('preserves Irish punctuation and leading zeros in the JSON string', function (string $number) {
+    $http = new FakeHttp(['countryCode' => 'IE', 'vatNumber' => $number, 'valid' => true]);
     $result = (new ViesClient($http->transport()))->verify(new Vat('IE'.$number));
     expect($result->verdict)->toBe(VerificationVerdict::Positive)
-        ->and($http->requests[0]->getUri()->getPath())->toEndWith('/IE/vat/'.$escaped)
+        ->and(json_decode((string) $http->requests[0]->getBody())->vatNumber)->toBe($number)
         ->and($http->requests[0]->getHeaderLine('Accept-Encoding'))->toBe('identity');
-})->with([['0+12345S','0%2B12345S'],['0*12345S','0%2A12345S']]);
+})->with(['0+12345S', '0*12345S']);
 
 it('keeps transport uncertainty and conflicting replies out of VAT verdicts', function (int $status, array $headers, string $body, Outcome $reason) {
     $http = new FakeHttp(new Response($status, ['Retry-After' => '31'] + $headers, $body));
@@ -40,27 +40,27 @@ it('keeps transport uncertainty and conflicting replies out of VAT verdicts', fu
     expect($result->verdict)->toBe(VerificationVerdict::Undetermined)->and($result->reason)->toBe($reason)
         ->and($result->httpStatus)->toBe($status)->and($result->retryAfterSeconds)->toBe(31)
         ->and($result->trader)->toBeNull()->and($http->requests)->toHaveCount(1)
-        ->and($http->requests[0]->getUri()->getPath())->toEndWith('/EL/vat/060000009');
+        ->and((string) $http->requests[0]->getBody())->toBe('{"countryCode":"EL","vatNumber":"060000009"}');
 })->with([
-    [200, [], '{"isValid":false,"isValid":true}',Outcome::Malformed],
-    [200, [], '{"isValid":false,"userError":"INVALID","vatNumber":"OTHER"}',Outcome::Malformed],
-    [200, [], '{"isValid":true,"originalVatNumber":"OTHER"}',Outcome::Malformed],
-    [200, [], '{"isValid":true,"countryCode":"FR"}',Outcome::Malformed],
-    [200, [], '{"actionSucceed":false,"isValid":false,"userError":"INVALID"}',Outcome::Unavailable],
-    [200, [], '{"actionSucceed":false,"isValid":true}',Outcome::Unavailable],
-    [200, [], '{"isValid":true,"errorWrappers":[{"error":"MS_UNAVAILABLE"}]}',Outcome::Unavailable],
-    [200, [], '{"actionSucceed":"yes","isValid":true}',Outcome::Malformed],
-    [200, [], '{"isValid":false}',Outcome::Malformed],
-    [200, [], '{"isValid":true,"userError":"TIMEOUT"}',Outcome::Timeout],
-    [200, [], '{"isValid":false,"userError":"SERVER_BUSY"}',Outcome::Throttled],
-    [200, [], '{"isValid":false,"userError":"MS_UNAVAILABLE"}',Outcome::Unavailable],
-    [200, ['Content-Length' => '42'], '{"isValid":true}',Outcome::Unavailable],
-    [200, ['Content-Encoding' => 'gzip'], '{"isValid":true}',Outcome::Unavailable],
-    [301, [], '{"isValid":true}',Outcome::Redirect],
-    [403, [], '{"isValid":true}',Outcome::AccessDenied],
-    [404, [], '{"isValid":false,"userError":"INVALID"}',Outcome::Unavailable],
-    [429, [], '{"isValid":true}',Outcome::Throttled],
-    [500, [], '{"isValid":true}',Outcome::Unavailable],
+    [200, [], '{"valid":false,"valid":true}',Outcome::Malformed],
+    [200, [], '{"valid":false,"vatNumber":"OTHER"}',Outcome::Malformed],
+    [200, [], '{"valid":true,"countryCode":"EL","vatNumber":"060000009","originalVatNumber":"OTHER"}',Outcome::Malformed],
+    [200, [], '{"valid":true,"countryCode":"FR"}',Outcome::Malformed],
+    [200, [], '{"actionSucceed":false,"valid":false}',Outcome::Unavailable],
+    [200, [], '{"actionSucceed":false,"valid":true}',Outcome::Unavailable],
+    [200, [], '{"valid":true,"errorWrappers":[{"error":"MS_UNAVAILABLE"}]}',Outcome::Unavailable],
+    [200, [], '{"actionSucceed":"yes","valid":true}',Outcome::Malformed],
+    [200, [], '{"valid":false}',Outcome::Malformed],
+    [200, [], '{"valid":true,"errorWrappers":[{"error":"TIMEOUT"}]}',Outcome::Timeout],
+    [200, [], '{"valid":false,"errorWrappers":[{"error":"SERVER_BUSY"}]}',Outcome::Throttled],
+    [200, [], '{"valid":false,"errorWrappers":[{"error":"MS_UNAVAILABLE"}]}',Outcome::Unavailable],
+    [200, ['Content-Length' => '42'], '{"valid":true}',Outcome::Unavailable],
+    [200, ['Content-Encoding' => 'gzip'], '{"valid":true}',Outcome::Unavailable],
+    [301, [], '{"valid":true}',Outcome::Redirect],
+    [403, [], '{"valid":true}',Outcome::AccessDenied],
+    [404, [], '{"valid":false}',Outcome::Unavailable],
+    [429, [], '{"valid":true}',Outcome::Throttled],
+    [500, [], '{"valid":true}',Outcome::Unavailable],
 ]);
 
 // Synthetic future-date specimens from the core national VAT test vectors.
@@ -70,13 +70,15 @@ it('uses the existing temporal subject without a second parse', function (string
     expect($class::isValid($digits, now: new DateTimeImmutable('2026-01-01')))->toBeFalse();
     $national = new $class($digits, now: $day);
     $eu = new Vat($iso.$digits, now: $day);
-    $http = new FakeHttp(['isValid' => true], ['isValid' => true]);
+    $reply = ['countryCode' => $iso, 'vatNumber' => $digits, 'valid' => true];
+    $http = new FakeHttp($reply, $reply);
     $client = new ViesClient($http->transport());
     foreach ([$national, $eu] as $i => $subject) {
         expect($client->verify($subject)->verdict)->toBe(VerificationVerdict::Positive)
-            ->and($http->requests[$i]->getMethod())->toBe('GET')
+            ->and($http->requests[$i]->getMethod())->toBe('POST')
             ->and($http->requests[$i]->getHeaderLine('Accept'))->toBe('application/json')
-            ->and((string) $http->requests[$i]->getUri())->toBe('https://ec.europa.eu/taxation_customs/vies/rest-api/ms/'.$iso.'/vat/'.$digits);
+            ->and((string) $http->requests[$i]->getUri())->toBe('https://ec.europa.eu/taxation_customs/vies/rest-api/check-vat-number')
+            ->and(json_decode((string) $http->requests[$i]->getBody(), true))->toBe(['countryCode' => $iso, 'vatNumber' => $digits]);
     }
 })->with([
     ['BG', '7542015571', Stdnum\BG\Vat::class],
@@ -85,7 +87,7 @@ it('uses the existing temporal subject without a second parse', function (string
 ]);
 
 it('rejects duplicate verdict keys even when the colon follows whitespace', function (string $space) {
-    $body = '{"isValid":false,"\u0069sValid"'.$space.':true}';
+    $body = '{"countryCode":"IT","vatNumber":"70000000011","valid":false,"\u0076alid"'.$space.':true}';
     $result = (new ViesClient((new FakeHttp($body))->transport()))->verify(new Vat('IT70000000011'));
 
     expect($result->verdict)->toBe(VerificationVerdict::Undetermined)
@@ -93,7 +95,7 @@ it('rejects duplicate verdict keys even when the colon follows whitespace', func
 })->with([' ', "\t", "\r", "\n"]);
 
 it('requires a JSON boolean for the VIES verdict', function (mixed $flag) {
-    $http = new FakeHttp(['isValid' => $flag]);
+    $http = new FakeHttp(['countryCode' => 'IT', 'vatNumber' => '70000000011', 'valid' => $flag]);
     $result = (new ViesClient($http->transport()))->verify(new Vat('IT70000000011'));
 
     expect($result->verdict)->toBe(VerificationVerdict::Undetermined)
@@ -104,7 +106,7 @@ it('keeps VIES errors separate from registration verdicts', function (string $co
     $vat = new Vat('IT70000000011');
 
     foreach ([false, true] as $flag) {
-        $http = new FakeHttp(['isValid' => $flag, 'userError' => $code]);
+        $http = new FakeHttp(['countryCode' => 'IT', 'vatNumber' => '70000000011', 'valid' => $flag, 'errorWrappers' => [['error' => $code]]]);
         $result = (new ViesClient($http->transport()))->verify($vat);
         expect($result->verdict)->toBe(VerificationVerdict::Undetermined)
             ->and($result->reason)->toBe($reason);

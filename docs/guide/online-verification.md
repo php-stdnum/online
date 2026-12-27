@@ -21,11 +21,11 @@ The package covers 17 services with 26 methods. Each guide gives the terms of a 
 
 A dash in the “Rate limit or condition” column means that we found no published number. Space your calls out even then.
 
-The last column separates what a real reply showed from what we know only from documentation or simulated data. The real requests were made from 20 to 25 December 2026 for public organizations, official examples and published works. KAS was checked on its official test service only, and VIES with simulated replies only. A reply on one day says nothing about the service today.
+The last column separates what a real reply showed from what we know only from documentation or simulated data. The real requests were made from 20 to 25 December 2026 for public organizations, official examples and published works. KAS was checked on its official test service only. On 27 December 2026 we also exercised the VIES integration test service. A reply on one day says nothing about the service today.
 
 | Service and example | Input and observation | Rate limit or condition | Evidence |
 | --- | --- | --- | --- |
-| [VIES](vies.md) | Eligible VAT → intra-EU registration | Authorized purpose, optional cache | Offline checks against simulated replies |
+| [VIES](vies.md) | Eligible VAT → intra-EU registration | Authorized purpose, optional cache | Official test service only, positive and negative answers and a timeout signal |
 | [ANAF v9](online-anaf.md#look-up-one-organization) | CUI → dated flags and possible ONRC, [batch](online-anaf.md#schedule-batches) | 1/s per operational client, 1–100 per call | Observed: single lookup, batch of two, miss with HTTP 404. Trade register number, activity code and larger batches simulated. |
 | [Recherche d’entreprises](online-business.md#france) | SIREN, SIRET → unit, headquarters, reference SIREN, VAT list, seat postal code | 7/s/IP and 30/s/ASN, organizations with public Sirene data | Observed: unit, establishment match, VAT list. INSEE date, objection to prospecting, legal category, unit dissemination (`statut_diffusion`), establishment state and dissemination (`statut_diffusion_etablissement`), reference SIREN and postal code by schema. |
 | [Brønnøysund](online-business.md#norway) | Organization number → main unit, VAT and business postal code | — Institutional units only | Observed: main unit with business address. Deleted and removed units by schema. |

@@ -66,7 +66,7 @@ it('shows only operational details in native result dumps', function () {
 });
 
 it('keeps trader details, identifiers and secrets out of routine diagnostics', function () {
-    $http = new FakeHttp(['isValid' => true, 'name' => 'PRIVATE', 'address' => 'STREET']);
+    $http = new FakeHttp(['countryCode' => 'IT', 'vatNumber' => '70000000011', 'valid' => true, 'name' => 'PRIVATE', 'address' => 'STREET']);
     $client = new ViesClient($http->transport(), new InMemoryCache(), 'example-secret', includeTraderInfo: true, cacheTraderInfo: true);
     $result = $client->verify(new Vat('IT70000000011'));
     expect($result->trader?->name)->toBe('PRIVATE')

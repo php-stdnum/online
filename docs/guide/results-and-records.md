@@ -105,7 +105,7 @@ These are the destinations the clients request. Verify your transport’s proxy 
 
 | Service | Host | Identifier travels in | `institutional: true` |
 | --- | --- | --- | --- |
-| VIES | `ec.europa.eu` | URL | no |
+| VIES | `ec.europa.eu` | POST body | no |
 | ANAF | `webservicesp.anaf.ro` | POST body, with the date | yes |
 | Recherche d’entreprises | `recherche-entreprises.api.gouv.fr` | URL | yes |
 | Brønnøysund | `data.brreg.no` | URL | yes |

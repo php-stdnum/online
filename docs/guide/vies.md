@@ -8,19 +8,19 @@ Pass `Stdnum\EU\Vat` or a registered national `Stdnum\Contract\NationalVatNumber
 
 An unsupported implementation of `NationalVatNumber`, such as a class of your own, gives `Undetermined` with the reason `OutOfScope` before dispatch. An object outside the parameter’s union type raises `TypeError`. This client has no route for Northern Ireland, OSS or IOSS identifiers.
 
-Run [vies-example.php](vies-example.php) after `composer install` in this checkout, or copy it next to an application’s `vendor/` with `nyholm/psr7` installed. All responses are simulated. The example prints one label for each verdict. In an application, construct [a dedicated transport](online-verification.md#configure-an-explicit-client). Protect request logs because the URL contains the VAT number.
+Run [vies-example.php](vies-example.php) after `composer install` in this checkout, or copy it next to an application’s `vendor/` with `nyholm/psr7` installed. All responses are simulated. The example prints one label for each verdict. In an application, construct [a dedicated transport](online-verification.md#configure-an-explicit-client). Supply both PSR-17 factories for POST. Keep request and response bodies out of logs.
 
 | Verdict | VIES evidence | What to do |
 | --- | --- | --- |
-| `Positive` | `isValid: true` with `VALID`, an empty label or no label | Record the time and the evidence required by your own process. |
-| `Negative` | `isValid: false` and an explicit `INVALID` | Check the submitted details with the partner. A business may be registered only domestically. |
+| `Positive` | `valid: true` for the requested country and VAT number | Record the time and the evidence required by your own process. |
+| `Negative` | `valid: false` for the requested country and VAT number | Check the submitted details with the partner. A business may be registered only domestically. |
 | `Undetermined` | No conclusive response | Keep the question open. Inspect the reason and any retry delay. |
 
-The client uses the REST endpoint behind the VIES website. The Commission’s contracted interface is SOAP. The REST response can change. On a cache miss the library calls the PSR-18 client at most once. The HTTP implementation may retransmit the GET. The library reads up to 65,536 bytes plus one byte to detect overflow. Set limits on buffering and decompression in the HTTP handler too.
+The client sends a JSON POST to [the Commission’s public REST API](https://ec.europa.eu/taxation_customs/vies/#/technical-information) at `https://ec.europa.eu/taxation_customs/vies/rest-api/check-vat-number`. The [request](https://ec.europa.eu/assets/taxud/vow-information/swagger_publicVAT.yaml) contains only `countryCode` and `vatNumber` as strings. It omits requester details, so do not expect a consultation reference. The library calls the PSR-18 client at most once per cache miss. Disable retries and redirects in that client. The library reads up to 65,536 bytes plus one byte to detect overflow. Set limits on buffering and decompression in the HTTP handler too.
 
-We have tested this client with simulated replies only, never against the live service. Before you rely on it, check one of your own partners whose registration you already know.
+A completed check needs an HTTP 200 response with a JSON boolean and both exact identifiers. Missing or conflicting identifiers, a duplicate JSON key, a failed operation, an incomplete stream, a redirect or an oversized reply leave the answer undetermined. `observedAt` is the client’s UTC observation time. The server’s `requestDate` does not set the cache age.
 
-A contradictory label, mismatched echo, duplicate JSON key, failed operation, incomplete stream, redirect or oversized reply cannot establish registration. HTTP 429 or a recognized concurrency code in `userError` gives `Throttled`. A failed action or a nonempty `errorWrappers` list gives `Unavailable` even if it mentions a quota. A reply can include a retry delay even on success.
+The Commission’s [integration test service](https://taxation-customs.ec.europa.eu/document/2e78eb36-537f-46a8-b6b6-393365254869_en) returned a positive answer, a negative answer and a timeout signal on 27 December 2026. We used its separate test path and test values. The first two required fixtures outside local VAT validation. This exercise did not check production or a member state’s register. Before relying on the client, check an eligible partner whose registration you already know. Coordinate checks across workers. The [Commission’s privacy notice](https://taxation-customs.ec.europa.eu/document/download/a6cea373-9e05-45b8-9edb-e122ef35423a_en) identifies repeated daily validation of the same number and high volumes of invalid numbers as abusive use.
 
 ## Migrate from core v0.5.1
 
@@ -30,7 +30,7 @@ After php-stdnum/online is published, keep core on its current series for the fi
 composer require "php-stdnum/php-stdnum:^0.5.1" "php-stdnum/online:^0.1"
 ```
 
-The two clients can coexist. These fragments assume `$http` is a PSR-18 client with simulated responses, `$factory` a PSR-17 request factory, `$cache` a PSR-16 v3 cache, `$secret` a private configuration value and `$vat` a validated EU VAT object. Run the alternatives separately with the same simulated reply.
+The two clients can coexist. These fragments assume `$http` is a PSR-18 client with simulated responses, `$factory` a PSR-17 request and stream factory, `$cache` a PSR-16 v3 cache, `$secret` a private configuration value and `$vat` a validated EU VAT object. Run the alternatives separately. Replace old GET fixtures with [POST replies](vies-example.php) that echo both identifiers. Without an explicit stream factory, an uncached check returns `Undetermined` with `ConfigurationError` before dispatch.
 
 ### Previous application code
 
@@ -42,7 +42,7 @@ $status = $old->verify($vat)->status;
 ### New application code
 
 ```php
-$transport = new \Stdnum\Online\Transport($http, $factory);
+$transport = new \Stdnum\Online\Transport($http, $factory, $factory);
 $client = new \Stdnum\Online\Vies\ViesClient(
     $transport,
     cache: $cache,
@@ -76,7 +76,7 @@ Update bindings, type hints, named arguments and reflection-based member lists. 
 | `UndeterminedReason::MalformedResponse` | `Malformed`, `TooLarge` above the size limit or `Unavailable` for an incomplete body or a reported failure |
 | `UndeterminedReason::ServiceUnavailable` | `Unavailable` for an outage, an unknown code or HTTP 404, 408 or 5xx. `AccessDenied` for HTTP 401 or 403, `IP_BLOCKED` or `VAT_BLOCKED`. `Redirect` for 3xx. `ServiceError` for other unexpected statuses, `INVALID_INPUT`, `INVALID_REQUESTER_INFO`, `INVALID_REQUESTER_MS` or `INVALID_REQUESTER_VAT_NUMBER` |
 
-The client reads the named codes from the `userError` field of an HTTP 200 reply, so the status alone does not show that a check completed. If that reply also has `actionSucceed` set to false or a nonempty `errorWrappers` list, the action failed. The result is then `Unavailable`, whatever code the reply carries.
+HTTP 200 can still report an error. A single entry in `errorWrappers` supplies the `error` code. A known code determines the reason even if a registration flag is present. Multiple errors, unknown codes and a failed `actionSucceed` without a specific error give `Unavailable`. HTTP 429 gives `Throttled`. A reply can include a retry delay even on success.
 
 `OutOfScope` and `ConfigurationError` can prevent dispatch. Some replies accepted by core v0.5.1 now give `Undetermined`, including those with duplicate JSON keys, inconsistent lengths, conflicting VAT numbers or a reported failure. That includes a French number whose two-character key is `FR`, if VIES repeats the number without its key. Any exception from the HTTP client now gives `TransportError`. Core v0.5.1 let exceptions outside PSR-18 reach your code, so watch this reason if you relied on that. Review retry policies and treat unfamiliar reasons as inconclusive.
 
@@ -106,7 +106,7 @@ The positive `ttl` defaults to 86,400 seconds. `negativeTtl` defaults to zero. A
 
 Pass actual booleans. A caller without strict scalar types can turn the configuration string `"false"` into `true`, enabling disclosure or persistence of a trader’s name and address. Validate each setting separately and enable it only for an explicitly authorized boolean `true`. [Configuration and eligibility](online-verification.md)
 
-The old `cacheTraderInfo` switch controlled both disclosure and storage. Use named arguments to choose these separately. The same GET can return trader data regardless of the options. Set `includeTraderInfo` only when authorized to expose it to the application. Also set `cacheTraderInfo` only when authorized to persist it. Omit both to request only the verdict from the client, replacing `withoutTrader()`.
+The old `cacheTraderInfo` switch controlled both disclosure and storage. Use named arguments to choose these separately. VIES can return trader data regardless of the options. Set `includeTraderInfo` only when authorized to expose it to the application. Also set `cacheTraderInfo` only when authorized to persist it. Omit both to request only the verdict from the client, replacing `withoutTrader()`.
 
 | Cache supplied | Include details | Store details | Effect |
 | --- | --- | --- | --- |
@@ -119,7 +119,7 @@ Storage of details requires a cache, disclosure and a positive lifetime. Inconsi
 
 When present, `$result->trader` is a `Stdnum\Online\Vies\TraderInfo`. Either field can be null. As in core v0.5.1, encoding this object directly with `json_encode($result->trader)` exports both `name` and `address`. Encoding `$result` omits them. Native `print_r()` and `var_dump()` omit them too. Treat `var_export()`, PHP serialization and framework dumpers such as `dump()` and `dd()` as potential disclosures.
 
-Keys start with `online.vies.v1.`, separate from the old PHP object cache. Each 63-character key includes a digest of the country, number and cache options keyed with your secret. The client checks the signature, version, fields and age of an entry. Invalid, stale or foreign entries are misses. Hits set `fromCache` and preserve `observedAt`, `httpStatus` and `retryAfterSeconds`. Count any remaining delay from the original observation. A policy or key change starts cold. Let old entries expire or delete them according to your retention policy after the rollback window.
+Keys start with `online.vies.v2.`, separate from the old PHP object cache. Each 63-character key includes a digest of the country, number and cache options keyed with your secret. The client checks the signature, version, fields and age of an entry. Invalid, stale or foreign entries are misses. Hits set `fromCache` and preserve `observedAt`, `httpStatus` and `retryAfterSeconds`. Count any remaining delay from the original observation. A policy or key change starts cold. Let old entries expire or delete them according to your retention policy after the rollback window.
 
 `cacheReadFailures()`, `cacheWriteFailures()` and `cacheFailures()` count backend failures on a client instance. A failed read allows a fresh check. A refused write counts as a write failure and leaves the verdict intact.
 
