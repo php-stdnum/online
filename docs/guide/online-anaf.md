@@ -190,7 +190,7 @@ One observed HTTP 404 carried an empty `found` list and a nonempty `notFound` li
 
 ANAF’s published example includes `cod` and `message`. The client checks both together and requires `200` and `SUCCESS`. Observed replies contained exactly `found` and `notFound`. In that shape the client requires an exact date echo on each found record. Extra envelope fields or only one status field make this shape unusable.
 
-Observations through 23 December 2026 covered single institutions and a batch of two public institutions with a common date. A further single lookup returned a usable record on 24 December 2026. Larger batches, mixed replies and other errors were tested with simulated data.
+Observations through 23 December 2026 covered single institutions and a batch of two public institutions with a common date. A further single lookup returned a usable record on 24 December 2026. On 27 December 2026 the batch client matched both identifiers and dates in a two-entry production reply. Larger batches, mixed replies and other errors were tested with simulated data.
 
 ## Schedule batches
 

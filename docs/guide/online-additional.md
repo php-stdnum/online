@@ -61,7 +61,7 @@ Absence from the list says nothing about whether the entity exists. The status c
 
 An invalid calendar date gives `OutOfScope` locally. A rejected NIP (I) or a date outside the covered range (D) gives `ServiceError`. A disabled service (X), HTTP 404 or a database update (`WL-195` just finished, `WL-196` in progress) gives `Unavailable`. HTTP 429 gives `Throttled`. Wait for the restriction to clear before trying again.
 
-The client does not collect the authority’s transaction receipt or call VIES. The official test service confirmed the reply format. The production route remains unconfirmed.
+The client does not collect the authority’s transaction receipt or call VIES. The official test service confirmed the reply format. On 27 December 2026 a production lookup returned a matching NIP and date with a recognized status. This observation covers one institution.
 
 ## US organization directory
 

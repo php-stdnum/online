@@ -21,7 +21,7 @@ The package covers 17 services with 26 methods. Each guide gives the terms of a 
 
 A dash in the “Rate limit or condition” column means that we found no published number. Space your calls out even then.
 
-The last column separates what a real reply showed from what we know only from documentation or simulated data. The real requests were made from 20 to 25 December 2026 for public organizations, official examples and published works. KAS was checked on its official test service only. On 27 December 2026 we also exercised the VIES integration test service. A reply on one day says nothing about the service today.
+The last column separates what a real reply showed from what we know only from documentation or simulated data. The requests from 20 to 27 December 2026 covered public organizations, official examples and published works. For VIES we used only the Commission’s integration test service. A reply on one day says nothing about the service today.
 
 | Service and example | Input and observation | Rate limit or condition | Evidence |
 | --- | --- | --- | --- |
@@ -31,7 +31,7 @@ The last column separates what a real reply showed from what we know only from d
 | [Brønnøysund](online-business.md#norway) | Organization number → main unit, VAT and business postal code | — Institutional units only | Observed: main unit with business address. Deleted and removed units by schema. |
 | [PRH](online-business.md#finland) | Business ID → status, VAT periods and postal codes | — Trade Register scope | Observed: Business ID status, both address roles, VAT entries. Finnish addresses carried no country. |
 | [KRS](online-business.md#poland) | KRS → extract, possible NIP on P | — Select entrepreneurs (P) or associations (S) | Observed: P and S extracts, NIP, state date and generation time |
-| [KAS WL2](online-additional.md#polish-national-vat-status) | NIP → dated domestic VAT status | 50,000/day/IP, avoid bursts | Official sandbox only: a listed NIP and one missing from the list (B). Production route untested. |
+| [KAS WL2](online-additional.md#polish-national-vat-status) | NIP → dated domestic VAT status | 50,000/day/IP, avoid bursts | Production returned a dated status for one institution. The missing entry (B) was observed only in the official sandbox. |
 | [ARES](online-additional.md#czech-ares) | IČO → legal form, dates, reported DIČ and seat postal code | 500/min/user, sequential | Observed: legal form and update date. Formation, termination, DIČ and postal code by schema. |
 | [Companies House URI](online-registers.md#companies-house-uri) | Company number → recorded status | — Selected prefixes | Observed: status |
 | [CRO](online-registers.md#irish-companies-registration-office) | Company number → snapshot status | — Check current resource UUID | Observed: status and the echoed filter. Both dates were absent. |
