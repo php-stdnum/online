@@ -10,15 +10,17 @@ Use PHP 8.3–8.6 on a 64-bit platform.
 composer require "php-stdnum/online:^0.1"
 ```
 
-Composer installs a compatible [php-stdnum/php-stdnum](https://github.com/php-stdnum/php-stdnum) release. Online accepts core `^0.5.1` or `^0.6`. If your application uses core classes directly, declare both packages to control when you upgrade.
+Composer automatically installs a compatible [php-stdnum/php-stdnum](https://github.com/php-stdnum/php-stdnum) release (`^0.5.1` or `^0.6`) subject to your application’s constraints. If you use core classes such as `Vat` or `Iban` directly, declare both packages to control their upgrades independently.
 
 ```sh
-composer require "php-stdnum/php-stdnum:^0.5.1" "php-stdnum/online:^0.1"
+composer require "php-stdnum/php-stdnum:^0.6" "php-stdnum/online:^0.1"
 ```
 
-If you use the VIES client in core 0.5.1, [migrate on that version](https://github.com/php-stdnum/online/blob/main/docs/guide/vies.md#migrate-from-core-v051) while both clients are available. Move to core 0.6 only after its release and once you have finished the migration. For offline validation you only need the core package.
+For offline validation alone, run `composer require "php-stdnum/php-stdnum:^0.6"`.
 
-Requests go through your own PSR-18 client. If your application has none, install one of these pairs. Laravel already includes Guzzle. These examples use PHP’s cURL extension to control connection reuse. The library itself takes any conforming PSR-18 client.
+**Upgrading an existing application?** If your code uses none of the APIs removed in core 0.6, you can upgrade directly. If you use the old VIES client, [migrate on core 0.5.1](https://github.com/php-stdnum/online/blob/main/docs/guide/vies.md#migrate-from-core-v051) while both clients are available. Upgrade to core 0.6 once you have migrated your code and stored results. For the retired Laravel and Symfony CNP integrations, follow the separate [CNP migration guide](https://github.com/php-stdnum/php-stdnum/blob/v0.6.0/docs/guide/cnp-migration.md).
+
+Supply a PSR-18 HTTP client, a PSR-17 request factory and, for POST, a PSR-17 stream factory. If you need them, install one of these pairs. Laravel already includes Guzzle. These examples use PHP’s cURL extension to control connection reuse. The library itself takes any conforming PSR-18 client.
 
 ```sh
 composer require "ext-curl:*" "guzzlehttp/guzzle:^7.10 || ^8.0" "guzzlehttp/psr7:^2.8 || ^3.0"
@@ -35,7 +37,7 @@ Then [set up the client](https://github.com/php-stdnum/online/blob/main/docs/gui
 This example uses Nyholm PSR-7 and a fake HTTP client.
 
 ```sh
-composer require "php-stdnum/php-stdnum:^0.5.1" "php-stdnum/online:^0.1" "nyholm/psr7:^1.8"
+composer require "php-stdnum/php-stdnum:^0.6" "php-stdnum/online:^0.1" "nyholm/psr7:^1.8"
 ```
 
 Save the example beside `vendor/` and run `php example.php`. It prints `Check unavailable`. The sample number is synthetic and must stay offline.

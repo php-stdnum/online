@@ -24,7 +24,7 @@ The Commission’s [integration test service](https://taxation-customs.ec.europa
 
 ## Migrate from core v0.5.1
 
-Start on core 0.5.1. If your application uses core classes directly, declare both packages so you can upgrade core separately.
+If you already use core 0.6 or never used the old VIES client, skip this migration. To replace the old client, install the online package alongside core 0.5.1.
 
 ```sh
 composer require "php-stdnum/php-stdnum:^0.5.1" "php-stdnum/online:^0.1"
@@ -90,7 +90,7 @@ HTTP 200 can still report an error. A single entry in `errorWrappers` supplies t
 
    Pass the VAT object directly. To replace `existenceCountryCode()` and `existenceNationalNumber()` outside verification, read the EU object’s `prefix` and `toNational()->value()`. For a national object use its fiscal prefix and `value()`.
 2. While the old PHP classes are available, migrate or invalidate stored results, queued messages and sessions. An unavailable enum can make `unserialize()` return `false` for the whole payload. `session_start()` can discard the entire session, including unrelated data. A failed read leaves the check pending. Preserve original timestamps when known.
-3. Exercise all three verdicts, including in workers. After core v0.6.0 is published and your application has migrated, upgrade both requirements together.
+3. Exercise all three verdicts, including in workers. Once you have migrated your code and stored data, upgrade both requirements together.
 
 ```sh
 composer require "php-stdnum/php-stdnum:^0.6" "php-stdnum/online:^0.1"
