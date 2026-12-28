@@ -48,7 +48,7 @@ The last column separates what a real reply showed from what we know only from d
 The identifiers in these guides are synthetic. Never send them to a real service. This setup answers every request from memory, so you can run the guide examples without a network. Install the packages below, then put the code at the top of a file next to `vendor/` and paste an example below it.
 
 ```sh
-composer require "php-stdnum/php-stdnum:^0.5.1" "php-stdnum/online:^0.1" "nyholm/psr7:^1.8"
+composer require "php-stdnum/php-stdnum:^0.6" "php-stdnum/online:^0.1" "nyholm/psr7:^1.8"
 ```
 
 ```php
