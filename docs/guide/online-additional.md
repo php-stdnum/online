@@ -1,6 +1,6 @@
 # ARES, Polish VAT status, NPPES and French communes
 
-Run the synthetic examples below with `$transport` from the [offline setup](online-verification.md#run-the-examples-offline). Confirm organizational scope independently before a real request. Each client returns the named source, a UTC observation time and either a lookup outcome or a verification verdict. No general search or contact details are available.
+Run the synthetic examples below with `$transport` from the [offline setup](online-verification.md#run-the-examples-offline). Confirm organizational scope independently before a real request. NPPES returns a [`VerificationResult`](online-verification.md#direct-checks) with a verdict. The other clients return a [`Result`](online-verification.md#lookups) with a lookup outcome. Both include the source and UTC observation time. No general search or contact details are available.
 
 ## Czech ARES
 
@@ -30,6 +30,8 @@ The client returns `OutOfScope` for specific codes in the [Czech list of legal f
 Limit all consumers to 500 calls per minute per user. Serialize requests, avoid repeated or incorrect queries and never enumerate or spread traffic over IP addresses to evade limits. Read limit 256 KiB.
 
 ## Polish national VAT status
+
+`KasClient::status()` requires a validated `Stdnum\PL\Vat` for the NIP, a `YYYY-MM-DD` date string and the boolean `$institutional`. Pass `true` only for an independently confirmed organization.
 
 ```php
 use Stdnum\Online\Kas\KasClient;

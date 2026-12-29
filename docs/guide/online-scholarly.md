@@ -2,7 +2,7 @@
 
 Use a [configured transport](online-verification.md) with redirects and retries disabled. Run the synthetic examples with `$transport` from the [offline setup](online-verification.md#run-the-examples-offline). For live use, supply authorized public identifiers and schedule each call through your application's provider-specific quota. Count all workers and earlier requests sharing the same IP address. Back off on throttling and respect `retryAfterSeconds`. Each lookup or page calls the PSR-18 client at most once for a GET. The underlying HTTP implementation can still retransmit a request. The library never switches providers.
 
-Check `outcome` before using `value`. A `Found` page can contain zero exact matches. A `partial` result preserves supported facts when a field or row could not be used. Follow a continuation explicitly, with a page budget. Reconcile duplicates across pages because records can change during paging. Show the provider in `source` and the UTC `observedAt` alongside results.
+Each lookup returns a [`Stdnum\Online\Result`](online-verification.md#lookups). Check `outcome` before using `value`. A `Found` page can contain zero exact matches. A `partial` result preserves supported facts when a field or row could not be used. Follow a continuation explicitly, with a page budget. Reconcile duplicates across pages because records can change during paging. Show the provider in `source` and the UTC `observedAt` alongside results.
 
 ## ROR v2
 
@@ -34,7 +34,7 @@ $nextPage = $page->value?->nextPage;
 
 Each [relationship](https://ror.readme.io/docs/relationships) describes the target relative to this organization. For example, `parent` points from the queried institution to its parent. The other roles are `child`, `related`, `predecessor` and `successor`. Temporal links can reflect corrections to the registry and do not prove legal succession. No target is fetched. An absent collection gives null. An empty one gives an empty list. Invalid targets, self-links and unknown roles make the result partial. Labels are discarded.
 
-An ISNI can identify a person. Never send it without independent confirmation of institutional scope. A false confirmation flag returns `OutOfScope` locally. [Reverse matching](https://ror.readme.io/docs/mapping) includes all statuses and checks every candidate's ISNIs. `totalCandidates` counts raw search results. [Pages](https://ror.readme.io/docs/api-paging) run from 1 through 500 with up to 20 candidates each. If `nextPage` is present, pass it as `page:` in the next call for the same ISNI. The last accessible page is partial when more candidates exist. Conflicting duplicate records on a page are omitted. Both methods accept up to 1 MiB per response, including all records on a page.
+An ISNI can identify a person. Never send it without independent confirmation of institutional scope. A false confirmation flag returns `OutOfScope` locally. The optional third argument of `byIsni()` is `int $page = 1`. [Reverse matching](https://ror.readme.io/docs/mapping) includes all statuses and checks every candidate's ISNIs. `totalCandidates` counts raw search results. [Pages](https://ror.readme.io/docs/api-paging) run from 1 through 500 with up to 20 candidates each. If `nextPage` is present, pass it as `page:` in the next call for the same ISNI. The last accessible page is partial when more candidates exist. Conflicting duplicate records on a page are omitted. Both methods accept up to 1 MiB per response, including all records on a page.
 
 `NotFound` requires the reply that names the requested ID as missing, without conflicting record fields such as an organization ID or an active status. The wording comes from ROR’s [public source](https://github.com/ror-community/ror-api). The API documentation gives no such guarantee. Any other 404 yields `Unavailable`.
 
@@ -42,7 +42,7 @@ The [ROR API](https://ror.readme.io/docs/rest-api) allows 2,000 requests per IP 
 
 ## Crossref
 
-Use Crossref for DOI® names, journal identifiers and the links between them.
+Use `CrossrefClient::work()` for DOI® metadata such as work type, ISSNs and ISBNs. For version links or the publisher’s ROR ID, query [DataCite](#datacite) separately.
 
 ```php
 use Stdnum\Global\Doi;
@@ -81,7 +81,7 @@ Each serial pairs a validated ISSN with the `medium` reported for that same key 
 
 On 24 December 2026 each method returned a usable result for one query, including a first page by ISBN-13. Paging and ISBN-10 queries were checked with synthetic replies. See the [JSON specification](https://api.crossref.org/swagger-ui/index.html) for the response fields.
 
-`works()` checks every candidate on a page of up to 20 works. It drops entries with unusable keys, mismatched ISSNs or contradictory duplicates and marks the page partial. To continue, pass the latest non-null `nextCursor` as the second argument with the same ISSN. The client accepts base64-style cursor tokens up to 8,192 bytes.
+Both `works()` and `worksByIsbn()` take an optional second argument `?string $cursor = null`. A null cursor requests the first page. `works()` checks every candidate on a page of up to 20 works. It drops entries with unusable keys, mismatched ISSNs or contradictory duplicates and marks the page partial. To continue, pass the latest non-null `nextCursor` as the second argument with the same ISSN. The client accepts base64-style cursor tokens up to 8,192 bytes.
 
 A later page without a cursor ends the sequence, even when full. On a short later page the client always returns a null `nextCursor`. That alone leaves `partial` unchanged. Compare the number of records with `totalCandidates` before assuming completeness.
 
@@ -116,6 +116,8 @@ $transport = new \Stdnum\Online\Transport($identified, $requestFactory, $streamF
 ```
 
 ## DataCite
+
+Use `DataCiteClient::lookup()` for metadata on a Findable DOI. Only a `Found` result carries a `Stdnum\Online\DataCite\FindableRecord` in `$result->value`.
 
 ```php
 use Stdnum\Online\DataCite\DataCiteClient;

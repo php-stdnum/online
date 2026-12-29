@@ -4,11 +4,31 @@
 
 Use `Stdnum\Online\Vies\ViesClient::verify()` to ask whether a partner’s VAT number is valid for cross-border transactions within the EU. Check the [European Commission’s VIES conditions](https://ec.europa.eu/taxation_customs/vies/#/disclaimer) first. Use the service for its permitted purpose with a genuine trading partner. Do not enumerate numbers or send examples. See [Your Europe](https://europa.eu/youreurope/business/finance-and-tax/vat/check-vat-number-vies/index_en.htm) if your partner expects a different answer.
 
-Pass `Stdnum\EU\Vat` or a registered national `Stdnum\Contract\NationalVatNumber` for one of the 27 member states. The client uses the validated national value as supplied by the object. The Greek fiscal prefix is `EL`, even when the EU input starts with `GR`. Italian callers use `Stdnum\IT\PartitaIva\PartitaIva`. The client preserves leading zeros and historical forms. It does not revalidate Bulgarian, Czech or Latvian numbers against today’s date.
+`ViesClient` declares `public function verify(#[SensitiveParameter] Vat|NationalVatNumber $subject): VerificationResult`. Pass a validated `Stdnum\EU\Vat` or a registered national implementation of `Stdnum\Contract\NationalVatNumber` for one of the 27 member states. Offline validation alone cannot establish VAT registration.
+
+The client uses the validated national value as supplied by the object. The Greek fiscal prefix is `EL`, even when the EU input starts with `GR`. Italian callers use `Stdnum\IT\PartitaIva\PartitaIva`. The client preserves leading zeros and historical forms. It does not revalidate Bulgarian, Czech or Latvian numbers against today’s date.
 
 An unsupported implementation of `NationalVatNumber`, such as a class of your own, gives `Undetermined` with the reason `OutOfScope` before dispatch. An object outside the parameter’s union type raises `TypeError`. This client has no route for Northern Ireland, OSS or IOSS identifiers.
 
-Run [vies-example.php](vies-example.php) after `composer install` in this checkout, or copy it next to an application’s `vendor/` with `nyholm/psr7` installed. All responses are simulated. The example prints one label for each verdict. In an application, construct [a dedicated transport](online-verification.md#configure-an-explicit-client). Supply both PSR-17 factories for POST. Keep request and response bodies out of logs.
+The method returns a `Stdnum\Online\VerificationResult` object. Read the `Stdnum\Online\VerificationVerdict` enum in `$result->verdict`. With the [offline setup](online-verification.md#run-the-examples-offline), the simulated HTTP 503 gives `Undetermined` with reason `Unavailable`.
+
+```php
+use Stdnum\EU\Vat;
+use Stdnum\Online\VerificationVerdict;
+use Stdnum\Online\Vies\ViesClient;
+
+// Use the offline $transport for this synthetic VAT number.
+$client = new ViesClient($transport);
+$result = $client->verify(new Vat('DE135792460'));
+$label = match ($result->verdict) {
+    VerificationVerdict::Positive => 'Registered for intra-EU trade',
+    VerificationVerdict::Negative => 'Not registered for intra-EU trade',
+    VerificationVerdict::Undetermined => 'Check unavailable',
+    default => 'Review the response',
+};
+```
+
+Run [vies-example.php](vies-example.php) after `composer install` in this checkout, or copy it next to an application’s `vendor/` with `nyholm/psr7` installed. It simulates all three verdicts. For a real partner, configure [a dedicated transport](online-verification.md#configure-an-explicit-client) with a PSR-18 HTTP client and PSR-17 request and stream factories for POST. Keep request and response bodies out of logs.
 
 | Verdict | VIES evidence | What to do |
 | --- | --- | --- |
@@ -35,6 +55,7 @@ The two clients can coexist. These fragments assume `$http` is a PSR-18 client w
 ### Previous application code
 
 ```php
+// Core v0.5.1 only. Core v0.6 removed this client.
 $old = new \Stdnum\Vies\Vies($http, $factory, $cache, $secret);
 $status = $old->verify($vat)->status;
 ```
