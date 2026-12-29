@@ -1,6 +1,6 @@
 # php-stdnum/online
 
-Check identifiers against 17 public services from PHP, including VIES, ANAF, Companies House, Crossref and ROR. You pass a validated [php-stdnum](https://github.com/php-stdnum/php-stdnum) object to the client for one service. Nothing is sent until you call a method, and your application supplies the HTTP client.
+Check EU VAT registration with VIES, look up a UK company’s status at Companies House or retrieve DOI metadata from Crossref or DataCite. This PHP package covers 17 public services. Pass a validated [php-stdnum](https://github.com/php-stdnum/php-stdnum) object to the client you choose. Your application supplies the PSR-18 HTTP client. Constructing a client sends nothing.
 
 ## Installation
 
@@ -117,18 +117,19 @@ echo match ($result->verdict) {
 }, PHP_EOL;
 ```
 
-The same `$transport` works for the client of every other service. ANAF also needs a [shared gate](https://github.com/php-stdnum/online/blob/main/docs/guide/online-anaf.md#share-one-budget).
+You can share the same `$transport` with other clients, such as [Companies House](https://github.com/php-stdnum/online/blob/main/docs/guide/online-registers.md#companies-house-uri). Clients never switch providers automatically. ANAF also needs a [shared gate](https://github.com/php-stdnum/online/blob/main/docs/guide/online-anaf.md#share-one-budget).
 
 ## Choose a service
 
 | You have | Services |
 | --- | --- |
 | An EU VAT number | [VIES](https://github.com/php-stdnum/online/blob/main/docs/guide/vies.md) |
-| A Romanian CUI | [ANAF](https://github.com/php-stdnum/online/blob/main/docs/guide/online-anaf.md) |
+| A Romanian organization’s CUI | [Check VAT status on a given date with ANAF](https://github.com/php-stdnum/online/blob/main/docs/guide/online-anaf.md#look-up-one-organization) |
 | A company number in France, Norway, Finland or Poland | [Recherche d’entreprises, Brønnøysund, PRH, KRS](https://github.com/php-stdnum/online/blob/main/docs/guide/online-business.md) |
 | A company number in the UK or Ireland, or a Swiss UID | [Companies House, CRO, Swiss UID](https://github.com/php-stdnum/online/blob/main/docs/guide/online-registers.md) |
 | A Czech IČO, a Polish NIP, a US NPI or a French postal code | [ARES, KAS, NPPES, API Géo](https://github.com/php-stdnum/online/blob/main/docs/guide/online-additional.md) |
-| A ROR ID, ISNI, DOI, ISSN or ISBN | [ROR, Crossref, DataCite, DOI Foundation](https://github.com/php-stdnum/online/blob/main/docs/guide/online-scholarly.md) |
+| A DOI | [Look up metadata with Crossref or DataCite](https://github.com/php-stdnum/online/blob/main/docs/guide/operations.md#doi-metadata) or [identify the registration agency](https://github.com/php-stdnum/online/blob/main/docs/guide/operations.md#doi-registration-agency) |
+| A ROR ID, institutional ISNI, ISSN or ISBN | [ROR and Crossref](https://github.com/php-stdnum/online/blob/main/docs/guide/online-scholarly.md) |
 
 [Compare all 17 services](https://github.com/php-stdnum/online/blob/main/docs/guide/online-verification.md#service-directory), [start from a question](https://github.com/php-stdnum/online/blob/main/docs/guide/operations.md) or run the [offline examples](https://github.com/php-stdnum/online/blob/main/docs/guide/online-examples.php). If you use the VIES client of core 0.5.1, follow the [migration guide](https://github.com/php-stdnum/online/blob/main/docs/guide/vies.md#migrate-from-core-v051).
 

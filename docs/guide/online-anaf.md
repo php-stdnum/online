@@ -1,6 +1,8 @@
-# Dated Romanian organization checks
+# Check Romanian VAT status by CUI with ANAF
 
-[ANAF's synchronous services](https://static.anaf.ro/static/10/Anaf/Informatii_R/Servicii_web/servicii_sincron.html) include a [v9 POST contract](https://static.anaf.ro/static/10/Anaf/Informatii_R/Servicii_web/doc_WS_V9.txt) for fiscal registers. Use it directly only for an organization already known to be eligible. A validated `Stdnum\RO\Vat` holds the national CUI. Its digits alone cannot distinguish an organization from a sole trader or establish VAT registration. Never submit CNPs or identifiers of individuals.
+[ANAF's synchronous services](https://static.anaf.ro/static/10/Anaf/Informatii_R/Servicii_web/servicii_sincron.html) include a [v9 POST contract](https://static.anaf.ro/static/10/Anaf/Informatii_R/Servicii_web/doc_WS_V9.txt) for fiscal registers. Use [a dated lookup](#look-up-one-organization) to check whether ANAF reports a Romanian organization as registered for VAT (*plătitor de TVA*) on a given date.
+
+If a form labels the field CIF, first establish that it holds the organization’s [Romanian CUI](https://github.com/php-stdnum/php-stdnum/blob/main/docs/reference/ro.md#ro-cif-vat-provenance). Its digits alone cannot distinguish an organization from a sole trader or establish VAT registration. Never submit CNPs or identifiers of individuals.
 
 [Conditions](#conditions-of-use) · [Shared budget](#share-one-budget) · [Unknown waits](#when-the-wait-is-unknown) · [Recovery](#recover-after-an-interruption) · [Single lookup](#look-up-one-organization) · [Batches](#schedule-batches)
 
@@ -141,26 +143,45 @@ Keep the budget closed while you look for evidence. A log of `json_encode($resul
 
 ## Look up one organization
 
-Use the [transport setup](online-verification.md#configure-an-explicit-client) with PSR-17 request and stream factories. Without a stream factory an eligible lookup or batch returns `ConfigurationError` before taking a slot. An unexpected factory failure during dispatch can still consume a slot. Use a dedicated cURL client with retries and redirects disabled. Ask cURL to open a fresh connection (`CURLOPT_FRESH_CONNECT`) and close it after the transfer (`CURLOPT_FORBID_REUSE`). A stale connection can cause cURL to resend even a POST within a single admission. These settings address connection reuse. Check the entire HTTP stack for other sources of retries.
+`Stdnum\Online\Anaf\AnafClient` declares `public function lookup(#[SensitiveParameter] Vat $cui, #[SensitiveParameter] string $date, #[SensitiveParameter] bool $institutional): Result`. **All three arguments are required.**
 
-The examples use synthetic data and fake HTTP only. Supply `$transport` with a simulated reply and `$budgetFile` with the path provisioned above.
+* Pass the CUI as a validated `Stdnum\RO\Vat` object. A raw string raises `TypeError`.
+* Pass a real calendar date as `YYYY-MM-DD`.
+* Pass `institutional: true` only after independently confirming that the subject is an eligible organization. A boolean `false` or an invalid date gives `OutOfScope` without sending a request.
+
+Use the same [gate](#share-one-budget) for single and batch calls across all workers. Allow at most one request per second per operational client and respect any longer delay.
+
+Use the [transport setup](online-verification.md#configure-an-explicit-client) with PSR-17 request and stream factories. Without a stream factory an eligible lookup or batch reports the outcome `ConfigurationError` before taking a slot. An unexpected factory failure during dispatch can still consume a slot. Use a dedicated cURL client with retries and redirects disabled. Ask cURL to open a fresh connection (`CURLOPT_FRESH_CONNECT`) and close it after the transfer (`CURLOPT_FORBID_REUSE`). A stale connection can cause cURL to resend even a POST within a single admission. These settings address connection reuse. Check the entire HTTP stack for other sources of retries.
+
+The return type is `Stdnum\Online\Result`. Only `Outcome::Found` gives you a `Stdnum\Online\Anaf\Record` in `$result->value`. Check its `vat` field for the VAT registration status on the requested date. In the [offline example](online-examples.php), ANAF’s simulated reply contains a record with `vat` set to `false`.
+
+Use the [offline `$transport`](online-verification.md#run-the-examples-offline) for this synthetic CUI. Set `$budgetFile` to a separate test budget file initialized as above. The default simulated HTTP 503 leaves the lookup inconclusive.
 
 ```php
 use Stdnum\Online\Anaf\AnafClient;
 use Stdnum\Online\Anaf\FileGate;
+use Stdnum\Online\Outcome;
 use Stdnum\RO\Vat;
 
+// Synthetic organization, fake HTTP only.
 $anaf = new AnafClient($transport, new FileGate($budgetFile));
-$result = $anaf->lookup(new Vat('RO11111110'), '2024-02-29', institutional: true);
-$record = $result->value;
-if ($record !== null) {
-    $dated = [$record->date, $record->vat, $record->cashAccounting,
-        $record->inactive, $record->eInvoice];
-    $reported = [$record->tradeRegister, $record->reportedCaen, $record->issues];
-}
+$result = $anaf->lookup(new Vat('19'), '2024-02-29', institutional: true);
+$status = match ($result->outcome) {
+    Outcome::Found => match ($result->value?->vat) {
+        true => 'ANAF reports VAT registration',
+        false => 'ANAF reports no VAT registration',
+        null => 'VAT indicator unavailable',
+    },
+    Outcome::NotFound => 'No record for this CUI on this date',
+    default => 'Lookup inconclusive',
+};
 ```
 
-Pass a real calendar date as `YYYY-MM-DD`. The four nullable booleans are national VAT under article 316, VAT on collection, fiscal inactivity and presence in the RO e-Factura register for the requested day. An e-Factura listing does not decide a legal obligation. Cross-border VIES verification is independent. A missing indicator remains unknown. Review `issues` for invalid fields and missing date echoes. It uses ANAF field names (`data`, `scpTVA`, `statusTvaIncasare`, `statusInactivi`, `statusRO_e_Factura`, `nrRegCom` and `cod_CAEN`). A mismatched date invalidates that entry. A single record retains an `unexpectedEntries` warning when the response contains additional rows.
+For other [outcomes](results-and-records.md#outcomes), keep VAT status open. For example, `LocalThrottle` means the gate blocked a call. Stop all callers on [`GateFailure`](#recover-after-an-interruption). After a `TransportError`, check for [unknown waits](#when-the-wait-is-unknown) before scheduling another call.
+
+All four indicators are nullable booleans. They describe national VAT registration under article 316 (`vat`), VAT on collection (`cashAccounting`), fiscal inactivity (`inactive`) and presence in the RO e-Factura register (`eInvoice`) on the requested day. Each `false` is an explicit negative and each `null` means the indicator was missing or unusable. An e-Factura listing does not decide a legal obligation. [VIES](vies.md#check-a-registration) checks cross-border registration separately.
+
+Review `issues` for invalid fields and missing date echoes. It uses ANAF field names (`data`, `scpTVA`, `statusTvaIncasare`, `statusInactivi`, `statusRO_e_Factura`, `nrRegCom` and `cod_CAEN`). A mismatched date invalidates that entry. A single record retains an `unexpectedEntries` warning when the response contains additional rows.
 
 `tradeRegister` holds a locally valid organization `RO\Onrc` if supplied. `reportedCaen` keeps reported digits, including leading zeros in strings. Neither field establishes a dated history, an activity list or a CAEN revision. Both were empty for the two public institutions in the observed batch. An absent number or malformed activity code leaves the fiscal flags available.
 
@@ -192,7 +213,7 @@ Observations through 23 December 2026 covered single institutions and a batch of
 
 ## Schedule batches
 
-Reuse the `$anaf` client above in a later job. For a local example, queue a simulated batch reply and wait for the gate to admit a new call.
+For 1–100 distinct CUIs, `AnafClient::batch()` requires a list of validated `Stdnum\RO\Vat` objects, a shared `YYYY-MM-DD` date and institutional confirmation for every entry. Only a `Found` result carries a `Stdnum\Online\Anaf\Batch` in `$batch->value`. Reuse the `$anaf` client above in a later job. For a local example, queue a simulated batch reply and wait for the gate to admit a new call.
 
 ```php
 // Run in a later scheduled job using the same gate.

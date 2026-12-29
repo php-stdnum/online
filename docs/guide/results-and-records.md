@@ -2,7 +2,7 @@
 
 ## Outcomes
 
-Every lookup has an `outcome`. A direct check that ends as `Undetermined` gives the same names in `reason`.
+Read `$result->outcome` for a lookup. For an `Undetermined` direct check, read `$result->reason`. Both use `Stdnum\Online\Outcome`. Only lookups can report `Found` or `NotFound`.
 
 | Outcome | What happened | What to do |
 | --- | --- | --- |
@@ -28,6 +28,8 @@ Every lookup has an `outcome`. A direct check that ends as `Undetermined` gives 
 
 ## Direct checks
 
+These methods return a `Stdnum\Online\VerificationResult`. Read `$result->verdict` for the answer to the question below.
+
 | Method | Question |
 | --- | --- |
 | `ViesClient::verify()` | Is the VAT registration valid for intra-EU trade? |
@@ -35,9 +37,11 @@ Every lookup has an `outcome`. A direct check that ends as `Undetermined` gives 
 | `SwissUidClient::verifyVat()` | Is the VAT registration active? |
 | `NppesClient::verifyOrganization()` | Does the directory list this number as an organization? |
 
-Read `verdict` and keep `Undetermined` pending. A negative answer applies only to the question asked. Each result includes `source`, `observedAt`, `httpStatus` and `retryAfterSeconds`. Direct checks also expose `reason`, `fromCache` and the optional VIES `trader`. See [diagnostic output](online-verification.md#record-or-serialize-a-result).
+Keep `Undetermined` pending. A negative answer applies only to the question asked. Each result includes `source`, `observedAt`, `httpStatus` and `retryAfterSeconds`. Direct checks also expose `reason`, `fromCache` and the optional VIES `trader`. See [diagnostic output](online-verification.md#record-or-serialize-a-result).
 
 ## Records
+
+Each method returns a `Stdnum\Online\Result`. The table gives the type of `$result->value` when `$result->outcome` is `Outcome::Found`. For every other outcome the value is null. Names are relative to `Stdnum\Online`.
 
 | Method | `value` | Properties |
 | --- | --- | --- |

@@ -1,8 +1,8 @@
 # Operation catalog
 
-Choose the question you need to answer, then follow the method link for input types, an example, usage limits and attribution requirements. The 17 services expose 26 query methods covering 44 distinct operations. A response can answer several questions. Five publication questions have two independent sources, giving 49 service and operation pairs. Choose a provider explicitly. The library never tries another provider to resolve a disagreement.
+Choose a question. The bold labels summarize the inputs. Follow the method links for PHP examples, usage limits and attribution requirements. The 17 services expose 26 query methods covering 44 distinct operations. A response can answer several questions. Five publication questions have two independent sources, giving 49 service and operation pairs. Choose a provider explicitly. The library never tries another provider to resolve a disagreement.
 
-Use validated objects from `php-stdnum/php-stdnum`. Confirm institutional scope before submitting an organization identifier. Local validation alone cannot establish assignment or registration.
+Use validated objects from `php-stdnum/php-stdnum`. Confirm institutional scope before submitting an organization identifier and check [which calls require an explicit declaration](results-and-records.md#what-each-call-sends). Local validation alone cannot establish assignment or registration.
 
 Try the [directory and publication examples](online-examples.php) or the [VIES example](vies-example.php) with synthetic responses. Both run offline. See [transport and results](online-verification.md) for setup, quotas, errors and privacy.
 
@@ -10,59 +10,61 @@ Try the [directory and publication examples](online-examples.php) or the [VIES e
 
 ## Direct checks
 
-These methods return [verification verdicts](online-verification.md#direct-checks). Keep `Positive`, `Negative` and `Undetermined` distinct. Only the last has a failure reason. Test `$result->verdict`. Using the result object as a boolean would also accept a negative or inconclusive answer.
+These methods return a [`Stdnum\Online\VerificationResult`](online-verification.md#direct-checks). Test `$result->verdict` for `Positive`, `Negative` or `Undetermined`. Only the last has a failure reason. Using the result object as a boolean would also accept a negative or inconclusive answer.
 
 ### Intra-EU VAT registration
 
-**An eligible national VAT object or an EU VAT number** · [`ViesClient::verify()`](vies.md#check-a-registration)
+**Validated EU or national VAT object** · [`ViesClient::verify()`](vies.md#check-a-registration)
 
-Check registration for cross-border transactions. A negative answer concerns this registration. It cannot settle domestic VAT status or ownership.
+Pass a `Stdnum\EU\Vat` or an eligible `Stdnum\Contract\NationalVatNumber` as `$subject`. VIES checks registration for cross-border transactions. A negative verdict cannot settle domestic VAT status or ownership. An outage leaves the verdict `Undetermined`.
 
 ### Swiss UID assignment
 
-**Swiss UID** · [`SwissUidClient::verifyAssignment()`](online-registers.md#swiss-uid-publicservices)
+**Swiss UID and institutional confirmation** · [`SwissUidClient::verifyAssignment()`](online-registers.md#swiss-uid-publicservices)
 
 An assigned UID can belong to a closed organization.
 
 ### Active Swiss VAT registration
 
-**Swiss VAT number** · [`SwissUidClient::verifyVat()`](online-registers.md#swiss-uid-publicservices)
+**Swiss VAT number and institutional confirmation** · [`SwissUidClient::verifyVat()`](online-registers.md#swiss-uid-publicservices)
 
 Use the declared VAT number. A group or branch can use a different number from the organization’s UID.
 
 ### US organization listing
 
-**Organization NPI** · [`NppesClient::verifyOrganization()`](online-additional.md#us-organization-directory)
+**Organization NPI and institutional confirmation** · [`NppesClient::verifyOrganization()`](online-additional.md#us-organization-directory)
 
 Check for an exact NPI-2 listing. Absence from this query cannot distinguish deactivation from other reasons.
 
 ## Tax and business records
 
-The remaining sections describe [lookups](online-verification.md#lookups). Read the named fields on the value of a `Found` result. A missing field or an empty list cannot establish a negative. Inspect `partial` or `issues` where available.
+Each [lookup](online-verification.md#lookups) below returns a `Stdnum\Online\Result`. Check `$result->outcome`. Only `Found` carries a [record, page or batch](results-and-records.md#records) in `$result->value`. A missing field or an empty list cannot establish a negative. Inspect `partial` or `issues` where available.
 
-For ANAF, use `lookup()` for one organization or `batch()` for up to 100 organizations on the same day. Inspect each batch entry’s own outcome and `record`. Both calls share the same admission gate.
+For one organization, `AnafClient::lookup(Vat $cui, string $date, bool $institutional): Result` requires all three arguments. Pass a validated `Stdnum\RO\Vat`, a calendar date in `YYYY-MM-DD` format and `institutional: true` only after independently confirming the organization. Passing `false` or an invalid date yields `OutOfScope` locally.
+
+For a batch, supply a list of 1–100 distinct CUI values as `Stdnum\RO\Vat` objects for the same date and confirm eligibility for every entry. Inspect each entry’s own outcome and `record`. Both calls require [one shared ANAF gate](online-anaf.md#share-one-budget) with at most one request per second per operational client. A blocked or failed request leaves registration unknown.
 
 ### Romanian trade register number
 
-**CUI and date** · [`AnafClient::lookup()`](online-anaf.md#look-up-one-organization), [`AnafClient::batch()`](online-anaf.md#schedule-batches)
+**Romanian CUI (`Stdnum\RO\Vat`), date and institutional confirmation** · [`AnafClient::lookup()`](online-anaf.md#look-up-one-organization), [`AnafClient::batch()`](online-anaf.md#schedule-batches)
 
 Read `tradeRegister` when ANAF supplies a usable ONRC number. A missing number gives no evidence about incorporation.
 
 ### Romanian tax indicators
 
-**CUI and date** · [`AnafClient::lookup()`](online-anaf.md#look-up-one-organization), [`AnafClient::batch()`](online-anaf.md#schedule-batches)
+**Romanian CUI (`Stdnum\RO\Vat`), date and institutional confirmation** · [`AnafClient::lookup()`](online-anaf.md#look-up-one-organization), [`AnafClient::batch()`](online-anaf.md#schedule-batches)
 
-Read `vat`, `cashAccounting` and `inactive` separately. A company with `vat` set to false can still have a `Found` record.
+To check Romanian VAT status on a given date, read `vat` on the ANAF record. A `Found` record can report `true`, `false` or `null` (unknown). The same distinction applies independently to `cashAccounting`, `inactive` and `eInvoice`.
 
 ### Romanian electronic invoicing and activity
 
-**CUI and date** · [`AnafClient::lookup()`](online-anaf.md#look-up-one-organization), [`AnafClient::batch()`](online-anaf.md#schedule-batches)
+**Romanian CUI (`Stdnum\RO\Vat`), date and institutional confirmation** · [`AnafClient::lookup()`](online-anaf.md#look-up-one-organization), [`AnafClient::batch()`](online-anaf.md#schedule-batches)
 
 Read `eInvoice` and the reported activity code `reportedCaen`. A listing cannot decide whether a transaction requires an invoice.
 
 ### Polish VAT status
 
-**NIP and date** · [`KasClient::status()`](online-additional.md#polish-national-vat-status)
+**NIP (`Stdnum\PL\Vat`), date and institutional confirmation** · [`KasClient::status()`](online-additional.md#polish-national-vat-status)
 
 For a listed NIP, read `status` to distinguish an unregistered taxpayer, active registration and exemption. `NotFound` means the NIP was absent from the queried Polish VAT list on this date.
 
@@ -80,13 +82,13 @@ Read `nip` from the entrepreneurs’ extract when available. Register S does not
 
 ### Norwegian main unit
 
-**Organization number** · [`BrregClient::lookup()`](online-business.md#norway)
+**Organization number and institutional confirmation** · [`BrregClient::lookup()`](online-business.md#norway)
 
 Read `number` and `deletedOn`. A deleted record differs from a record withdrawn from public data.
 
 ### Norwegian VAT indicator
 
-**Organization number** · [`BrregClient::lookup()`](online-business.md#norway)
+**Organization number and institutional confirmation** · [`BrregClient::lookup()`](online-business.md#norway)
 
 `vatRegistered` can be true, false or null. A null value leaves the question open.
 
@@ -104,13 +106,13 @@ Inspect the `role`, `start` and `end` of each entry in `vatEntries`. An open per
 
 ### Czech legal form and dates
 
-**IČO** · [`AresClient::lookup()`](online-additional.md#czech-ares)
+**IČO and institutional confirmation** · [`AresClient::lookup()`](online-additional.md#czech-ares)
 
 Read `legalForm`, `updated`, `formed` and `ended`. Some dates may be absent.
 
 ### Czech tax identifier
 
-**IČO** · [`AresClient::lookup()`](online-additional.md#czech-ares)
+**IČO and institutional confirmation** · [`AresClient::lookup()`](online-additional.md#czech-ares)
 
 Read `reportedDic` for an exact national DIČ. A group tax identifier cannot substitute for it.
 
@@ -118,7 +120,7 @@ Read `reportedDic` for an exact national DIČ. A group tax identifier cannot sub
 
 **Company number in a supported series** · [`CompaniesHouseClient::status()`](online-registers.md#companies-house-uri)
 
-Read `status` as supplied. A readable HTTP 404 alone leaves the result unknown.
+Pass a `Stdnum\GB\CompanyNumber` to Companies House. On `Found`, read the reported `status`, which can be null. A readable HTTP 404 yields `Unknown`.
 
 ### Irish company status
 
@@ -128,7 +130,7 @@ Read `status` from the CRO snapshot. Check `issues` and distinguish reported dat
 
 ## French legal units and establishments
 
-Each call requires independent institutional confirmation. The directory restricts some records and locations even when an identifier is valid.
+Each call requires `institutional: true` after independent confirmation of the organization. The directory restricts some records and locations even when an identifier is valid.
 
 ### French legal unit
 
@@ -178,13 +180,13 @@ Each matching entry in `communes` carries an INSEE `code` and an optional `name`
 
 ### French headquarters postal code
 
-**SIRET** · [`RechercheClient::establishment()`](online-business.md#france)
+**SIRET and institutional confirmation** · [`RechercheClient::establishment()`](online-business.md#france)
 
 Read `headquartersPostalCode` only for a publicly disclosed headquarters with matching address data.
 
 ### Norwegian business postal code
 
-**Organization number** · [`BrregClient::lookup()`](online-business.md#norway)
+**Organization number and institutional confirmation** · [`BrregClient::lookup()`](online-business.md#norway)
 
 Read `businessPostalCode` for a domestic business address. Preserve leading zeros.
 
@@ -196,7 +198,7 @@ Read `streetPostalCode` and `mailingPostalCode` independently. More than two rep
 
 ### Czech seat postal code
 
-**IČO** · [`AresClient::lookup()`](online-additional.md#czech-ares)
+**IČO and institutional confirmation** · [`AresClient::lookup()`](online-additional.md#czech-ares)
 
 Read `seatPostalCode` from a standardized Czech seat address when disclosure is permitted.
 
@@ -218,7 +220,7 @@ Read `isnis` for distinct identifiers reported by the organization registry. A p
 
 ### ROR candidates for an institutional ISNI
 
-**ISNI for a known institution** · [`RorClient::byIsni()`](online-scholarly.md#ror-v2)
+**ISNI and institutional confirmation** · [`RorClient::byIsni()`](online-scholarly.md#ror-v2)
 
 Inspect `matches` for exact links and `nextPage` for more candidates. Never submit the ISNI of a person.
 
@@ -242,7 +244,7 @@ Crossref supplies an agency `id`. The DOI Foundation supplies its own `name`. Pr
 
 **DOI** · Crossref · [`CrossrefClient::work()`](online-scholarly.md#crossref) · DataCite · [`DataCiteClient::lookup()`](online-scholarly.md#datacite)
 
-Crossref returns `doi` and `type`. DataCite returns `doi`, `resourceTypeGeneral` and `updated` for a Findable record. A miss at one provider gives no global verdict.
+Choose the provider and pass a `Stdnum\Global\Doi`. On `Found`, read `doi` and `type` on the Crossref work or `doi`, `resourceTypeGeneral` and `updated` on the DataCite Findable record. The type and timestamp fields can be null. A miss at one provider gives no global verdict and triggers no fallback.
 
 ### Serials linked to a DOI
 

@@ -2,14 +2,14 @@
 
 Validation, detection, conversion and generation never leave your server. To ask a register about a number, choose the client for that service and call it yourself. Send only the public identifier of a known organization or publication, never a personal identifier, a name or customer data. [What each call sends](results-and-records.md#what-each-call-sends) lists the host and where the identifier travels.
 
-For 12 of the 26 methods you also pass `institutional: true`. Do that only when you have confirmed that the subject is an organization and not a private person or a sole trader. The library cannot check that and does not store your answer. With the boolean `false` it sends nothing and returns `OutOfScope`.
+For 12 of the 26 methods you also pass `institutional: true`. Do that only when you have confirmed that the subject is an organization and not a private person or a sole trader. The library cannot check that and does not store your answer. With the boolean `false` it sends nothing. A lookup then reports `OutOfScope` in `$result->outcome`. Swiss UID and NPPES checks give `Undetermined` in `$result->verdict` and `OutOfScope` in `$result->reason`.
 
 Validate configuration before calling a client. In a PHP file without `declare(strict_types=1)`, passing the string `"false"` to a boolean parameter supplies `true`. Casting the string to `bool` has the same effect. Reject unknown values and map permitted strings explicitly. Pass `institutional: $confirmed === true` only after independently establishing eligibility. An environment setting alone cannot establish who holds a number.
 
 | Question | Guide |
 | --- | --- |
 | Is the supplier registered for EU cross-border VAT? | [VIES](vies.md) |
-| What did Romania's fiscal registers report on a given day? | [ANAF v9 and shared admission control](online-anaf.md) |
+| What VAT status did ANAF report for a Romanian CUI on a given day? | [ANAF v9 and shared admission control](online-anaf.md) |
 | What does the register hold on a French, Norwegian, Finnish or Polish organization? | [France, Norway, Finland and KRS](online-business.md) |
 | What is the status of a British or Irish company? Is a Swiss UID assigned, or a Swiss VAT registration active? | [Companies House, CRO and Swiss UID](online-registers.md) |
 | What is recorded about a research organization, a DOI, a journal or a book? | [ROR, Crossref, DataCite and DOI Foundation](online-scholarly.md) |
@@ -26,7 +26,7 @@ The last column separates what a real reply showed from what we know only from d
 | Service and example | Input and observation | Rate limit or condition | Evidence |
 | --- | --- | --- | --- |
 | [VIES](vies.md) | Eligible VAT → intra-EU registration | Authorized purpose, optional cache | Official test service only, positive and negative answers and a timeout signal |
-| [ANAF v9](online-anaf.md#look-up-one-organization) | CUI → dated flags and possible ONRC, [batch](online-anaf.md#schedule-batches) | 1/s per operational client, 1–100 per call | Observed: single lookup, batch of two, miss with HTTP 404. Trade register number, activity code and larger batches simulated. |
+| [ANAF v9](online-anaf.md#look-up-one-organization) | Validated CUI, date and institutional confirmation → dated flags and possible ONRC, [batch](online-anaf.md#schedule-batches) | 1/s per operational client, 1–100 per call | Observed: single lookup, batch of two, miss with HTTP 404. Trade register number, activity code and larger batches simulated. |
 | [Recherche d’entreprises](online-business.md#france) | SIREN, SIRET → unit, headquarters, reference SIREN, VAT list, seat postal code | 7/s/IP and 30/s/ASN, organizations with public Sirene data | Observed: unit, establishment match, VAT list. INSEE date, objection to prospecting, legal category, unit dissemination (`statut_diffusion`), establishment state and dissemination (`statut_diffusion_etablissement`), reference SIREN and postal code by schema. |
 | [Brønnøysund](online-business.md#norway) | Organization number → main unit, VAT and business postal code | — Institutional units only | Observed: main unit with business address. Deleted and removed units by schema. |
 | [PRH](online-business.md#finland) | Business ID → status, VAT periods and postal codes | — Trade Register scope | Observed: Business ID status, both address roles, VAT entries. Finnish addresses carried no country. |
@@ -84,7 +84,7 @@ $factory = new Psr17Factory();
 $transport = new Transport(new FakeHttp(new Response(503)), $factory, $factory);
 ```
 
-Here the service is unavailable. A lookup returns `Unavailable` with a null `value`, and a direct check stays `Undetermined`. To see a record, give `FakeHttp` one `Response` for each request.
+The simulated HTTP 503 sets a lookup’s `$result->outcome` to `Unavailable` and leaves `$result->value` null. For a direct check, `$result->verdict` is `Undetermined` and `$result->reason` is `Unavailable`. To see a record, give `FakeHttp` one `Response` for each request.
 
 The [example program](online-examples.php) does that for every service except VIES. It checks each value it reads and prints one line per check. Copy it next to `vendor/`, enable `ext-dom` for Swiss UID and run `php online-examples.php`. In a checkout of this repository, run `php docs/guide/online-examples.php` after `composer install`.
 
@@ -92,11 +92,13 @@ The [example program](online-examples.php) does that for every service except VI
 
 Supply a dedicated PSR-18 client without credentials, a PSR-17 request factory and, for POST, a PSR-17 stream factory. The same object may implement both factory interfaces. Only Swiss SOAP needs `ext-dom`. [VIES](vies.md) offers an optional cache. Clients make no requests during construction.
 
-The following fragment assumes your application already has `$httpClient`, `$requestFactory` and `$streamFactory`. You can also construct them as shown below.
+You can share one `Transport` across clients. This example assumes your application already has `$httpClient`, `$requestFactory` and `$streamFactory`. You can also [construct them yourself](#configure-an-application-transport).
 
 ```php
 // Supply a fake HTTP client when trying the examples in these guides.
 $transport = new \Stdnum\Online\Transport($httpClient, $requestFactory, $streamFactory);
+$vies = new \Stdnum\Online\Vies\ViesClient($transport);
+$companies = new \Stdnum\Online\CompaniesHouse\CompaniesHouseClient($transport);
 ```
 
 Configure TLS verification, finite connection and total timeouts, streaming or bounded buffering, no credentials or cookies, **no redirects and no automatic retries**. PSR-18 alone guarantees none of these policies.
@@ -201,7 +203,7 @@ Decoded JSON can take much more memory than the raw body. Allow space for the HT
 
 ## Read a result
 
-A lookup returns `Result<T>` with the record, page or list requested. A direct check returns a [VerificationResult](#direct-checks) with the answer to a single question. For example, ANAF can return a record with its VAT flag set to false. That record is `Found`. Swiss UID answers the VAT question directly and can return `Negative`.
+A lookup returns a `Stdnum\Online\Result`. Only a `Found` outcome carries a value. For example, ANAF can find a record whose VAT flag is false. A direct check returns a [`Stdnum\Online\VerificationResult`](#direct-checks) with a verdict on one question. For instance, a Swiss VAT check can have a `Negative` verdict.
 
 ### Lookups
 

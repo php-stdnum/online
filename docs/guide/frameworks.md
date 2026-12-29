@@ -68,7 +68,7 @@ Add these settings to the array in `config/services.php`.
 
 Initialize the ANAF file once with the application account, outside release directories. Follow the [shared budget and recovery instructions](online-anaf.md#share-one-budget). Use a long random value for `VIES_CACHE_KEY`. Without ANAF, leave out the gate and its setting. To run VIES without a cache, leave out `cache` and `cacheKeySecret`.
 
-You can then inject `ViesClient` into an application service. The caller must handle `Undetermined` and any future case conservatively.
+Inject `ViesClient` into an application service. [`ViesClient::verify()`](vies.md#check-a-registration) returns a `Stdnum\Online\VerificationResult`. Here `PartnerCheck` passes only its verdict to the caller. Handle `Undetermined` and any future case conservatively.
 
 ```php
 use Stdnum\EU\Vat;
