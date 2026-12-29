@@ -1,0 +1,10 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "php-stdnum Online – Verification and registry lookups for PHP",
+  "description": "Check EU VAT registration through VIES, look up Romanian VAT status by CUI and date with ANAF, query company registers including UK Companies House and retrieve DOI metadata from Crossref or DataCite. PHP clients accept validated php-stdnum Core identifiers and use your PSR-18 HTTP client and PSR-17 factories.",
+  "excludeFiles": [
+    "CONTRIBUTING.md", "PULL_REQUEST_TEMPLATE.md", "MIT.txt", "CC-BY-4.0.txt",
+    "CHANGELOG.md", "changelog.md", "CHANGELOG.mdx", "changelog.mdx",
+    "LICENSE.md", "license.md", "CODE_OF_CONDUCT.md", "code_of_conduct.md", "NEWS.md"
+  ]
+}

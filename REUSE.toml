@@ -3,7 +3,7 @@ SPDX-PackageName = "php-stdnum/online"
 SPDX-PackageDownloadLocation = "https://github.com/php-stdnum/online"
 
 [[annotations]]
-path = ["src/**", "tests/**", "docs/**", "bin/**", ".github/**", "*.md", "composer.json", "*.neon", "*.xml", ".editorconfig", ".gitignore", ".gitattributes", "LICENSE"]
+path = ["src/**", "tests/**", "docs/**", "bin/**", ".github/**", "*.md", "composer.json", "context7.json", "*.neon", "*.xml", ".editorconfig", ".gitignore", ".gitattributes", "LICENSE"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Gabriel Marinescu and php-stdnum contributors"
 SPDX-License-Identifier = "MIT"
