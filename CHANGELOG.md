@@ -4,6 +4,14 @@ Changes follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Sem
 
 ## [Unreleased]
 
+### Added
+
+- The guides show how to [test the Laravel bindings offline](https://github.com/php-stdnum/online/blob/main/docs/guide/frameworks.md#laravel) and [recognize VIES throttling on HTTP 200](https://github.com/php-stdnum/online/blob/main/docs/guide/vies.md#check-a-registration).
+
+### Fixed
+
+- The [Symfony guide](https://github.com/php-stdnum/online/blob/main/docs/guide/frameworks.md#symfony) now sets `$cache: null` for uncached VIES checks so autowiring cannot inject a cache without a secret.
+
 ## [0.1.0] - 2026-12-27
 
 Check a trading partner’s EU VAT registration, look up company records or retrieve publication metadata from PHP. Choose from [17 public services](https://github.com/php-stdnum/online/blob/v0.1.0/docs/guide/online-verification.md#service-directory). Constructing a client sends no request.

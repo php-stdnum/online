@@ -62,7 +62,7 @@ it('compiles the PHP code of a page in one file', function (string $page) {
     expect($errors)->toBe([]);
 })->with(function () {
     foreach (['README.md', ...glob(dirname(__DIR__, 2).'/docs/guide/*.md')] as $page) {
-        // The Laravel page prints parts of three separate files.
+        // tests/Frameworks/check.php runs the provider, settings and examples as separate files.
         if (basename($page) !== 'frameworks.md') {
             yield basename($page) => $page === 'README.md' ? $page : 'docs/guide/'.basename($page);
         }

@@ -105,6 +105,29 @@ jobs:
           php vies-example.php
           php online-examples.php
 
+  frameworks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.4'
+          extensions: curl, mbstring, zip
+          coverage: none
+          tools: composer:v2
+      - name: Run the Laravel and Symfony guide offline
+        run: |
+          export ONLINE_SOURCE="$PWD"
+          app=$(mktemp -d "$RUNNER_TEMP/frameworks.XXXXXXXX")
+          cp tests/Frameworks/composer.json "$app/"
+          composer update --working-dir="$app" --no-interaction --prefer-dist --no-plugins --no-scripts
+          composer audit --working-dir="$app" --locked
+          php -d zend.assertions=1 -d assert.exception=1 -d allow_url_fopen=0 \
+            -d disable_functions=curl_exec,curl_multi_exec,stream_socket_client,fsockopen,pfsockopen \
+            tests/Frameworks/check.php "$app"
+
   licensing:
     runs-on: ubuntu-latest
     steps:
@@ -117,10 +140,10 @@ jobs:
 
   complete:
     if: always()
-    needs: [releases, test, licensing]
+    needs: [releases, test, frameworks, licensing]
     runs-on: ubuntu-latest
     steps:
       - name: Require all selected jobs to succeed
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
-        run: test "$RESULTS" = 'success success success'
+        run: test "$RESULTS" = 'success success success success'

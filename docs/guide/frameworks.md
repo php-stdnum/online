@@ -88,6 +88,43 @@ final class PartnerCheck
 }
 ```
 
+### Test without a network
+
+The provider registers `Transport` and `ViesClient` as singletons. Bind the simulated transport **before** resolving the client or any service that holds it. Existing objects keep their references. If you have already resolved them, start with a fresh application or rebuild the client and its consumers after installing the fake.
+
+Laravel’s `Http::fake()` does not intercept the Guzzle client this provider creates directly. Use Guzzle’s mock handler instead.
+
+Run this fragment with PHP assertions enabled (`-d zend.assertions=1`). It assumes a fresh Laravel test application `$app`, the provider and `PartnerCheck` above, and a test-only `VIES_CACHE_KEY`. An empty array cache ensures the request reaches the mock. See the [offline VIES examples](vies.md#check-a-registration) for other replies.
+
+```php
+use GuzzleHttp\Client;
+use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\Middleware;
+use GuzzleHttp\Psr7\HttpFactory;
+use GuzzleHttp\Psr7\Response;
+use Stdnum\EU\Vat;
+use Stdnum\Online\Transport;
+use Stdnum\Online\VerificationVerdict;
+
+config(['cache.default' => 'array']);
+$history = [];
+$body = '{"countryCode":"DE","vatNumber":"135792460","valid":true}';
+$handler = MockHandler::createWithMiddleware([new Response(200, [], $body)]);
+$handler->push(Middleware::history($history));
+$http = new Client(['handler' => $handler]);
+$factory = new HttpFactory();
+$app->instance(Transport::class, new Transport($http, $factory, $factory));
+
+$check = $app->make(PartnerCheck::class);
+$verdict = $check(Vat::parse('DE135792460'));
+assert($verdict === VerificationVerdict::Positive);
+assert(count($history) === 1);
+$request = $history[0]['request'];
+assert($request->getMethod() === 'POST');
+assert(json_decode((string) $request->getBody(), true, flags: JSON_THROW_ON_ERROR)
+    === ['countryCode' => 'DE', 'vatNumber' => '135792460']);
+```
+
 ## Symfony
 
 ```sh
@@ -135,4 +172,17 @@ services:
 
 Symfony’s cURL client can repeat a GET even with these settings. Review [retransmissions and provider limits](online-verification.md#configure-an-explicit-client). Keep URL logging, tracing and middleware retries disabled.
 
-The VIES cache needs `composer require symfony/cache "psr/simple-cache:^3"`. Without it, leave out `app.vies_cache` and the two cache arguments. Inject the transport explicitly into any additional client.
+The VIES cache needs `composer require symfony/cache "psr/simple-cache:^3"` and a long random `VIES_CACHE_KEY`. Inject the transport explicitly into any additional client.
+
+### Run VIES without a cache
+
+With autowiring enabled, omitting `$cache` lets Symfony inject an existing `Psr\SimpleCache\CacheInterface` service or alias. Without a secret, the constructor then throws `VIES caching requires a non-empty cache key secret.` when the container resolves the client.
+
+Replace the `ViesClient` definition under `services` with this one. Set `$cache` to `null` explicitly and omit `$cacheKeySecret`. Remove `app.vies_cache` if nothing else uses it. Keep the shared services and any ANAF configuration unchanged.
+
+```yaml
+    Stdnum\Online\Vies\ViesClient:
+        arguments:
+            $transport: '@Stdnum\Online\Transport'
+            $cache: null
+```
