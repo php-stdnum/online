@@ -4,7 +4,7 @@
 
 Use `Stdnum\Online\Vies\ViesClient::verify()` to ask whether a partner’s VAT number is valid for cross-border transactions within the EU. Check the [European Commission’s VIES conditions](https://ec.europa.eu/taxation_customs/vies/#/disclaimer) first. Use the service for its permitted purpose with a genuine trading partner. Do not enumerate numbers or send examples. See [Your Europe](https://europa.eu/youreurope/business/finance-and-tax/vat/check-vat-number-vies/index_en.htm) if your partner expects a different answer.
 
-`ViesClient` declares `public function verify(#[SensitiveParameter] Vat|NationalVatNumber $subject): VerificationResult`. Pass a validated `Stdnum\EU\Vat` or a registered national implementation of `Stdnum\Contract\NationalVatNumber` for one of the 27 member states. Offline validation alone cannot establish VAT registration.
+`ViesClient` declares `public function verify(#[SensitiveParameter] Vat|NationalVatNumber $subject): VerificationResult`. Pass a validated `Stdnum\EU\Vat` or a registered national implementation of `Stdnum\Contract\NationalVatNumber` for one of the 27 member states. Local validation checks the number’s structure. It cannot establish VAT registration.
 
 The client uses the validated national value as supplied by the object. The Greek fiscal prefix is `EL`, even when the EU input starts with `GR`. Italian callers use `Stdnum\IT\PartitaIva\PartitaIva`. The client preserves leading zeros and historical forms. It does not revalidate Bulgarian, Czech or Latvian numbers against today’s date.
 
@@ -35,6 +35,23 @@ Run [vies-example.php](vies-example.php) after `composer install` in this checko
 | `Positive` | `valid: true` for the requested country and VAT number | Record the time and the evidence required by your own process. |
 | `Negative` | `valid: false` for the requested country and VAT number | Check the submitted details with the partner. A business may be registered only domestically. |
 | `Undetermined` | No conclusive response | Keep the question open. Inspect the reason and any retry delay. |
+
+VIES can report a concurrency limit even on HTTP 200. With the [offline setup](online-verification.md#run-the-examples-offline) and the imports above, simulate a single `errorWrappers` entry and a `Retry-After: 12` header. Run PHP with `-d zend.assertions=1` to check the result.
+
+```php
+use Stdnum\Online\Outcome;
+
+$body = '{"errorWrappers":[{"error":"MS_MAX_CONCURRENT_REQ"}]}';
+$http = new FakeHttp(new Response(200, ['Retry-After' => '12'], $body));
+$client = new ViesClient(new Transport($http, $factory, $factory));
+$result = $client->verify(new Vat('DE135792460'));
+
+assert($result->verdict === VerificationVerdict::Undetermined);
+assert($result->reason === Outcome::Throttled);
+assert($result->retryAfterSeconds === 12);
+```
+
+The [`PartnerCheck` example](frameworks.md#laravel) returns just the verdict. For diagnostics or rescheduling, keep the full `VerificationResult` from `verify()`. If another check is appropriate, schedule it at least 12 seconds after this response. A [null delay](online-verification.md#metadata-and-diagnostics) means the wait is unknown. Never assume zero.
 
 The client sends a JSON POST to [the Commission’s public REST API](https://ec.europa.eu/taxation_customs/vies/#/technical-information) at `https://ec.europa.eu/taxation_customs/vies/rest-api/check-vat-number`. The [request](https://ec.europa.eu/assets/taxud/vow-information/swagger_publicVAT.yaml) contains only `countryCode` and `vatNumber` as strings. It omits requester details, so do not expect a consultation reference. The library calls the PSR-18 client at most once per cache miss. Disable retries and redirects in that client. The library reads up to 65,536 bytes plus one byte to detect overflow. Set limits on buffering and decompression in the HTTP handler too.
 
